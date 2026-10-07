@@ -35,7 +35,7 @@ const outDir = path.join(here, process.env.FEDAURA_SHOT_OUT || "screenshots");
 // Config
 // ---------------------------------------------------------------------------
 
-const HOST = process.env.FEDAURA_HOST || "rh-ai.apps.cluster-z4rgm.dyn.redhatworkshops.io";
+const HOST = process.env.FEDAURA_HOST || "rh-ai.apps.cluster-6bsfv.dyn.redhatworkshops.io";
 const BASE = `https://${HOST}`;
 const SCALE = Number(process.env.FEDAURA_SHOT_SCALE || 1);
 const FULLPAGE = process.env.FEDAURA_SHOT_FULLPAGE === "1";
