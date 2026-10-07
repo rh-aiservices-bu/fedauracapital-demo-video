@@ -1,5 +1,10 @@
 # macOS
 .DS_Store
 ._*
+
 # Demo screenshots (data-bearing, re-captured per cluster run)
 demo/corporate-scenario/screenshots/*.png
+
+# Local secrets & shot deps (never committed)
+.creds
+ignore/*
