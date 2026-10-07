@@ -1,6 +1,6 @@
 # Fed Aura Capital: division-level model governance
 
-> **Full step-by-step guide**: see the [Fed Aura Capital Scenario page](../../maas-guide/content/modules/ROOT/pages/corporate-scenario.adoc) in the maas-guide documentation.
+> **Full step-by-step guide**: see the [Fed Aura Capital Scenario guide](corporate-scenario.adoc) in this repo.
 
 A realistic scenario showing how a CIO might roll out MaaS across an
 organization: 80,000 people, seven divisions, one gateway. Every division gets
