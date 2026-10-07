@@ -2,6 +2,8 @@
 
 A bank, a CIO mandate, and six models - three CPU simulators, three real GLM 5.3 upstream. This page is the production guide for the Models as a Service 3.6 product video: how the video is cut, what is said over it, the artwork it needs, and - after the curtain - exactly what was built on the cluster to make every frame possible.
 
+This is the [draft slide deck](https://docs.google.com/presentation/d/18ZJmN1ODdxcgmFw_c5fIAH31gmwD7pEs8A5xGyE-S1s/edit?slide=id.h486fdf07637d8de7_1_10#slide=id.h486fdf07637d8de7_1_10) I have for brainstorming.
+
 The story: Fed Aura Capital, a bank with 80,000 employees, decides to kill shadow AI. No more personal Claude subscriptions, no more ad-hoc Cursor keys, no more Gemini in a browser tab. Every employee, every application, every agent reaches every model through one gate - the Red Hat AI Gateway, powered by Models as a Service. The on-prem models are self-hosted on Red Hat AI Enterprise. What each department sees, and how much it can spend, is decided by policy, not code.
 
 This document is ordered from lowest complexity to highest. First the video, then the words over the video, then the artwork, then the demo environment that makes it all true.
