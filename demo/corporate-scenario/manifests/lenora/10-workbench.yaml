@@ -19,7 +19,7 @@
 #   secret. UID 1001, WorkingDir /opt/app-root/src.
 #
 # Zoo Code (the "a VS Code workbench with the Zoo Code extension" line in
-# corporate-scenario.adoc :73) is NOT shipped in any Red Hat workbench image:
+# corporate-scenario.md:60) is NOT shipped in any Red Hat workbench image:
 # verified live, the image's installed extensions are only ms-python.python +
 # ms-toolsai.jupyter (code-server 1.112.0 stable). Zoo Code is a community Roo
 # Code fork distributed via the VS Code Marketplace and Open VSX. Open VSX

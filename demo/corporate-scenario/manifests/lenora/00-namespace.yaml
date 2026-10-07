@@ -1,5 +1,5 @@
 # Lenora projects - Dinesh's (dinesh-from-developers) VS Code workbench for the
-# scene-5 right pane (corporate-scenario.adoc :73). Two namespaces, the dev/prod
+# scene-5 right pane (corporate-scenario.md:60). Two namespaces, the dev/prod
 # split: lenora-dev holds the workbench (everything else in this directory
 # lands there); lenora-prod is created EMPTY on purpose - it shows up in the
 # RHOAI "Data Science Projects" list with no workbenches in it. Each namespace

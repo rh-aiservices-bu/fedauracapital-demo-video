@@ -1,7 +1,7 @@
 # The seeded "work in progress" for Dinesh's Lenora app - a voice-assistant
 # banking starter. Read-only seed source for the lenora-seed Job (copied into
 # the workbench PVC on first creation). Lenora is the in-fiction reason Dinesh
-# needs VS Code with the Zoo Code extension and the OpenCode CLI (corporate-scenario.adoc :73).
+# needs VS Code with the Zoo Code extension and the OpenCode CLI (corporate-scenario.md:60).
 apiVersion: v1
 kind: ConfigMap
 metadata:
