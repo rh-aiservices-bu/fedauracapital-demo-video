@@ -17,7 +17,9 @@
 # terra-large-context are ExternalModels sharing one upstream), so the
 # claude/gemini/terra lines display under the relabel at the upstream
 # glm-53-flash rate until the model-label source lands. Per-division cost is
-# exact - the subscription label is set by the gateway.
+# exact - the subscription label is set by the gateway. Per-user cost groups
+# the user_id stream label (exact). Avg cost / request is a scale-invariant
+# ratio - excluded from FEDAURA_USAGE_SCALE by apply-usage-dashboards.sh.
 # Datasource creds + console gotchas: see apply-usage-dashboards.sh.
 # Subscription is a STATIC list (the gateway's /label/*/values endpoints
 # answer 200 with no data). Same YAML gotchas as the other Fed Aura
@@ -39,7 +41,7 @@ spec:
   config:
     display:
       name: "Fed Aura · Estimated cost"
-      description: "Estimated spend: dollars = tokens x MaaSSubscription billingRate.perToken. Per-model cost prices the upstream glm-53-flash label (all cloud traffic collapses into it - claude/gemini/terra display under the relabel at the upstream rate until the model-label source lands)."
+      description: "Estimated spend: dollars = tokens x MaaSSubscription billingRate.perToken. Stats row: total, run rate (trailing 1h), requests, avg cost / request. Per-model cost prices the upstream glm-53-flash label (all cloud traffic collapses into it - claude/gemini/terra display under the relabel at the upstream rate until the model-label source lands)."
     duration: 24h
     variables:
       - kind: ListVariable
@@ -116,6 +118,128 @@ spec:
                       subscription=~"$subscription", model="nemotron/3.5-lightning",
                       response_type="hit"} | unwrap tokens_total
                       [$__range])) * 0.5 / 1000000)) or vector(0)
+      costBurnRate:
+        kind: Panel
+        spec:
+          display:
+            name: "Est. cost / hour"
+            description: "Current run rate: estimated dollars over the trailing 1h window, all divisions and models, priced with each model's MaaSSubscription billingRate.perToken."
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                unit: usd
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: LokiTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: LokiDatasource
+                      name: usage-logs-all
+                    query: >-
+                      sum((sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="glm-53-flash",
+                      response_type="hit"} | unwrap tokens_total
+                      [1h])) * 3.0 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="gpt-oss/120b",
+                      response_type="hit"} | unwrap tokens_total
+                      [1h])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="kimi/k3",
+                      response_type="hit"} | unwrap tokens_total
+                      [1h])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="nemotron/3.5-lightning",
+                      response_type="hit"} | unwrap tokens_total
+                      [1h])) * 0.5 / 1000000)) or vector(0)
+      totalRequests:
+        kind: Panel
+        spec:
+          display:
+            name: "Total requests"
+            description: "All gateway requests (hits and rate-limited) over the selected time window, all divisions and models."
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 0
+                shortValues: true
+                unit: decimal
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: LokiTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: LokiDatasource
+                      name: usage-logs-all
+                    query: >-
+                      sum(count_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription"}
+                      [$__range])) or vector(0)
+      avgCostPerRequest:
+        kind: Panel
+        spec:
+          display:
+            name: "Avg cost / request"
+            description: "Estimated dollars per successful request over the selected time window - total priced cost divided by hit requests."
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 4
+                unit: usd
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: LokiTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: LokiDatasource
+                      name: usage-logs-all
+                    query: >-
+                      ((sum((sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="glm-53-flash",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 3.0 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="gpt-oss/120b",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="kimi/k3",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="nemotron/3.5-lightning",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)) or vector(0))
+                      / sum(count_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription",
+                      response_type="hit"} [$__range]))) or vector(0)
       costByDivision:
         kind: Panel
         spec:
@@ -270,6 +394,65 @@ spec:
                       subscription=~"$subscription", model="nemotron/3.5-lightning",
                       response_type="hit"} | unwrap tokens_total
                       [$__range])) * 0.5 / 1000000))
+      costByUser:
+        kind: Panel
+        spec:
+          display:
+            name: "Est. cost by user"
+            description: "Dollars per user over the selected time window - the top spenders stand out. Tokens priced with each model's MaaSSubscription billingRate.perToken; spans all models (not filtered by any Model picker)."
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                mode: table
+                position: bottom
+                values: []
+              visual:
+                areaOpacity: 1
+                connectNulls: true
+                display: line
+                lineWidth: 3
+                pointRadius: 6
+                showPoints: always
+                stack: all
+              yAxis:
+                format:
+                  unit: usd
+                min: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: LokiTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: LokiDatasource
+                      name: usage-logs-all
+                    query: >-
+                      sum by (user_id)
+                      ((sum by (model, user_id)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="glm-53-flash",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 3.0 / 1000000)
+                      or
+                      (sum by (model, user_id)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="gpt-oss/120b",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, user_id)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="kimi/k3",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, user_id)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="nemotron/3.5-lightning",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000))
     layouts:
       - kind: Grid
         spec:
@@ -285,14 +468,38 @@ spec:
               width: 6
               height: 5
             - content:
+                $ref: "#/spec/panels/costBurnRate"
+              x: 6
+              "y": 0
+              width: 6
+              height: 5
+            - content:
+                $ref: "#/spec/panels/totalRequests"
+              x: 12
+              "y": 0
+              width: 6
+              height: 5
+            - content:
+                $ref: "#/spec/panels/avgCostPerRequest"
+              x: 18
+              "y": 0
+              width: 6
+              height: 5
+            - content:
                 $ref: "#/spec/panels/costByDivision"
               x: 0
               "y": 5
               width: 12
-              height: 8
+              height: 10
             - content:
                 $ref: "#/spec/panels/costByModel"
               x: 12
               "y": 5
               width: 12
-              height: 8
+              height: 10
+            - content:
+                $ref: "#/spec/panels/costByUser"
+              x: 0
+              "y": 15
+              width: 24
+              height: 10

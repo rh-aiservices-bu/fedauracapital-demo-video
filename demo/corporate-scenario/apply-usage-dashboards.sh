@@ -47,8 +47,9 @@
 # - dashboard-fedaura-usage-user-admin: token burn and model mix per USER plus a detail table
 #   (tokens, prompt/completion split, requests, rate-limited, models used).
 #
-# - dashboard-fedaura-usage-cost-admin: estimated DOLLARS - total, by division and by
-#   model. Tokens priced with MaaSSubscription billingRate.perToken via the
+# - dashboard-fedaura-usage-cost-admin: estimated DOLLARS - a stats row (total,
+#   run rate, requests, avg cost/request), by division, by model and by user.
+#   Tokens priced with MaaSSubscription billingRate.perToken via the
 #   `* <perM> / 1000000` form (perM = perToken x 1000000) - the gateway's LogQL
 #   parser collapses floats with MORE than 6 decimal places to 0, so the raw
 #   perToken is never inlined. The multipliers in BOTH cost dashboards' queries
@@ -79,8 +80,8 @@
 # division panels reading as the sum of all users in a division is expected
 # and stays coherent: 136K x 8k = 1.3B tokens/h / 8,000 users = 162K
 # tokens/user/h, well under the 1.25M/h per-model caps - no CR changes.
-# avgTokensPerRequest is never wrapped (both operands would scale; the raw
-# formula already equals the ratio of the scaled stats). Baked into temp
+# avgTokensPerRequest and avgCostPerRequest are never wrapped (both operands
+# scale; the raw formula already equals the ratio of the scaled stats). Baked into temp
 # copies at apply time - the committed YAMLs stay raw. Revert by re-running
 # without the env.
 #
@@ -237,11 +238,12 @@ rates = json.loads(sys.argv[1])["rates"]
 # One priced branch: the selector carrying model="<served-label>", then the
 # branch multiplier right after sum_over_time's closing parens - both the old
 # committed form `* <float>` and the canonical `* <perM> / 1000000` are
-# normalized to the canonical form. Only the cost branches look like
-# "[$__range])) * ..." - the token panels use [1h] windows and carry no rate
-# literal, so they are never touched.
+# normalized to the canonical form. Priced branches use either the selected
+# range ([$__range]) or the rolling 1h window ([1h]) - both regenerate, so
+# the run-rate stat prices at the live rate. Unpriced panels carry no rate
+# literal after the window, so they are never touched.
 BRANCH = (r'(\{\s*service_name="models-as-a-service"[^}]*?model="%s"'
-          r'[^}]*?\}[^)]*?\[\$__range\]\)\)\s*\*\s*)([0-9]+(?:\.[0-9]+)?)(\s*/\s*1000000)?')
+          r'[^}]*?\}[^)]*?\[(?:\$__range|1h)\]\)\)\s*\*\s*)([0-9]+(?:\.[0-9]+)?)(\s*/\s*1000000)?')
 
 
 def regenerate(src, out):
@@ -298,8 +300,8 @@ fi
 # reading as the sum of all users in a division is expected and stays
 # coherent: 136K x 8k = 1.3B tokens/h / 8,000 users = 162K tokens/user/h,
 # well under the 1.25M/h per-model caps - no CR changes. avgTokensPerRequest
-# is never wrapped: both of its operands would scale, and the raw formula
-# already equals the ratio of the scaled stats (2.0B / 532K = 3.7K = 210K/56).
+# and avgCostPerRequest are never wrapped: their operands both scale, and the
+# raw formula already equals the ratio of the scaled stats (2.0B / 532K = 3.7K = 210K/56).
 # Baked into temp copies at apply time - the committed YAMLs stay raw.
 SCALE=${FEDAURA_USAGE_SCALE:-1}
 case "$SCALE" in ''|*[!0-9]*) echo "FEDAURA_USAGE_SCALE must be a positive integer"; exit 1;; esac
@@ -313,9 +315,10 @@ if [ "$SCALE" -gt 1 ]; then
 import re, sys, yaml
 
 F = int(sys.argv[1])
-# avgTokensPerRequest is excluded (see the header note): wrapping it would
-# multiply the average instead of leaving the honest ratio.
-EXCLUDED = {"avgTokensPerRequest"}
+# avgTokensPerRequest and avgCostPerRequest are excluded (see the header
+# note): both are ratios whose operands scale together, so wrapping the
+# quotient would multiply the average instead of leaving the honest ratio.
+EXCLUDED = {"avgTokensPerRequest", "avgCostPerRequest"}
 
 
 def scale(src, out):

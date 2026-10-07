@@ -174,7 +174,8 @@ Screen list (in shoot order; see `--list` for the live registry):
    panel on all three dashboards renders in <1s. The dashboards are applied
    with `FEDAURA_USAGE_SCALE=9500` — the 8 demo users read as the 80k org
    (76,000 active users, ~2.3B tokens, ~693K requests/h); avg tokens/request
-   stays honest (its ratio form is never wrapped). `screenshots/` holds the
+   and avg cost/request stay honest (their ratio forms are never wrapped).
+   `screenshots/` holds the
    fresh 15-shot set (re-captured 2026-10-06, 1h range, data-bearing);
    `org-scale-2026-10-06/` keeps the 7d empty-panel constraint record
    (7d-*-empty-panels.png). The 2026-10-05 `01-dinesh-view-no-fedaura-tabs`

@@ -75,6 +75,13 @@ The video ends on the mandate's promise. Closing line: "One gateway. Policy deci
 
 Scene 4 and the scene 6 scoreboard ending want cost on screen, not just tokens. Resolved (2026-10-05) - the display is the live **Fed Aura · Estimated cost** Perses dashboard (dashboard-fedaura-usage-cost-admin, in the RHOAI console's Observe & monitor > Dashboard), fed by the MaaSSubscription `billingRate.perToken` field: dollars = tokens x the per-token price on each modelRef. Rates live in demo/corporate-scenario/manifests/subscriptions.yaml; ./apply-usage-dashboards.sh reads them from the cluster at apply time and bakes them into the dashboard queries.
 
+   Rescreened 2026-10-07: the dashboard is a 4-stat row (Total estimated cost,
+   Est. cost / hour run rate, Total requests, Avg cost / request) over three
+   charts - Estimated cost by division, by model and a full-width Est. cost by
+   user (top spenders). Layout aligns with the other Fed Aura dashboards; the
+   run-rate stat prices the trailing 1h window and regenerates with the live
+   rates like the rest.
+
 ## Talk track
 
 Two presenters in role, in discussion - not narrators reading lines:
