@@ -419,7 +419,7 @@ demo/corporate-scenario/
   fake-consumption.sh   # backfill synthetic consumption into the usage LokiStack
   relabel-usage-dashboard.sh  # keep the upstream model name off the usage dashboards
   warmup-cloud-quota.sh  # burn a cloud model's hourly quota for a real 429
-  verify-fa-cap.sh       # automated verification (68 tests)
+  verify-fa-cap.sh       # automated verification (63 tests)
   cleanup-demo.sh        # tear down all demo resources
   manifests/
     namespace-external-models.yaml  # self-hosted-models + external-models namespaces
