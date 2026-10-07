@@ -3,7 +3,7 @@
 ._*
 
 # Demo screenshots (data-bearing, re-captured per cluster run)
-demo/corporate-scenario/screenshots/*.png
+demo/corporate-scenario/screenshots/
 
 # Local secrets & shot deps (never committed)
 .creds
