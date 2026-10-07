@@ -40,7 +40,7 @@ Then the canonical runbook is [demo/corporate-scenario/README.md](demo/corporate
 cd demo/corporate-scenario
 ./setup-demo.sh                  # users, groups, IdP, models, MaaS CRDs
 ./run-demo.sh                    # video beats from the CLI (scenes 3-5)
-./verify-fa-cap.sh               # 68 tests; SKIP_RATE_LIMIT=1 skips the quota burn
+./verify-fa-cap.sh               # 63 tests; SKIP_RATE_LIMIT=1 skips the quota burn
 ./fake-consumption.sh            # backfill synthetic usage into the LokiStack
 ./relabel-usage-dashboard.sh     # re-run after any fresh observability setup
 ./apply-usage-dashboards.sh      # apply the Fed Aura Perses dashboards
