@@ -1,0 +1,4 @@
+[submodule "maas-guide"]
+	path = maas-guide
+	url = https://github.com/rh-aiservices-bu/rhoai-maas-guide.git
+	branch = main
