@@ -4,16 +4,16 @@ A self-contained RHOAI "Models as a Service" demo: a CIO rolls out governed
 model access across an 80,000-person organization — seven divisions, one
 gateway, per-division model catalogs and token budgets. Extracted from
 [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide); the
-full step-by-step guide is `demo/corporate-scenario/corporate-scenario.adoc`.
+full step-by-step guide is [demo/corporate-scenario/corporate-scenario.md](demo/corporate-scenario/corporate-scenario.md).
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `demo/corporate-scenario/` | The demo: setup/run/verify scripts, demo manifests, Perses dashboards, video assets (`materials/`), README + CHEATSHEET, screenshots (gitignored) |
-| `scripts/setup-maas.sh` | Base MaaS cluster setup, phases 0-9 |
-| `manifests/` | Manifests applied by `setup-maas.sh` |
-| `maas-guide/` | git submodule: upstream `rhoai-maas-guide` @ `main` — reference only, never modified |
+| [demo/corporate-scenario/](demo/corporate-scenario/) | The demo: setup/run/verify scripts, demo manifests, Perses dashboards, video assets ([materials/](demo/corporate-scenario/materials/)), [README](demo/corporate-scenario/README.md) + [CHEATSHEET](demo/corporate-scenario/CHEATSHEET.md), screenshots (gitignored) |
+| [scripts/setup-maas.sh](scripts/setup-maas.sh) | Base MaaS cluster setup, phases 0-9 |
+| [manifests/](manifests/) | Manifests applied by `setup-maas.sh` |
+| [maas-guide/](maas-guide/) | git submodule: upstream [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide) @ `main` — reference only, never modified |
 | `ignore/`, `.creds` | gitignored local secrets + playwright deps (below) |
 
 ## Prerequisites
@@ -34,7 +34,7 @@ From the repo root:
 ./scripts/setup-maas.sh --model simulator --with-observability
 ```
 
-Then the canonical runbook is `demo/corporate-scenario/README.md`:
+Then the canonical runbook is [demo/corporate-scenario/README.md](demo/corporate-scenario/README.md):
 
 ```bash
 cd demo/corporate-scenario
@@ -48,4 +48,4 @@ cd demo/corporate-scenario
 ./cleanup-demo.sh                # tear down all demo resources
 ```
 
-`maas-guide/` stays pinned to upstream `main`; the demo never modifies it.
+[maas-guide/](maas-guide/) stays pinned to upstream `main`; the demo never modifies it.
