@@ -1,0 +1,443 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- M3 - Org chart (the opening asset): bank + seven divisions at one level, per-division headcounts with percentages, data-sensitivity pills. Spec: content/modules/ROOT/pages/corporate-scenario.adoc (Materials). 1920x1080. -->
+
+<svg
+   width="1920"
+   height="1080"
+   viewBox="0 0 1920 1080"
+   version="1.1"
+   id="svg43"
+   sodipodi:docname="org-chart.svg"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs43" />
+  <sodipodi:namedview
+     id="namedview43"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="0.77037037"
+     inkscape:cx="932.01923"
+     inkscape:cy="500.40866"
+     inkscape:window-width="2110"
+     inkscape:window-height="1126"
+     inkscape:window-x="677"
+     inkscape:window-y="140"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg43" />
+  <style
+     id="style1">
+    .bg     { fill:#0A0F1C; }
+    .eyebrow{ font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:26px; font-weight:700; letter-spacing:4px; fill:#F04438; }
+    .title  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:72px; font-weight:700; fill:#E9EEF6; }
+    .sub    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:26px; fill:#8C99AF; }
+    .node   { fill:#141D30; stroke:#263352; stroke-width:1.5; }
+    .root1  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:44px; font-weight:700; fill:#E9EEF6; }
+    .root2  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:26px; fill:#8C99AF; }
+    .div    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:30px; font-weight:700; fill:#E9EEF6; }
+    .head   { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:68px; font-weight:700; fill:#FFFFFF; }
+    .pct    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:28px; fill:#8C99AF; }
+    .pilltx { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:22px; font-weight:600; }
+    .edge   { stroke:#33415F; stroke-width:2; fill:none; }
+    .legend { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:24px; fill:#8C99AF; }
+  </style>
+  <!-- backdrop -->
+  <rect
+     class="bg"
+     width="1920"
+     height="1080"
+     id="rect1" />
+  <!-- header -->
+  <text
+   x="70"
+   y="86"
+     class="eyebrow"
+     id="text1">FED AURA CAPITAL</text>
+  <text
+   x="70"
+   y="152"
+     class="title"
+     id="text2">80,000 people. Seven divisions.</text>
+  <!-- root node -->
+  <rect
+     class="node"
+   x="660"
+   y="240"
+   width="600"
+   height="130"
+     rx="16"
+     id="rect3" />
+  <text
+     x="960"
+   y="320"
+     text-anchor="middle"
+     class="root1"
+     id="text4">Fed Aura Capital</text>
+  <!-- tree edges -->
+  <path
+     class="edge"
+    d="M 960 370 V 415"
+     id="path5" />
+  <path
+     class="edge"
+    d="M 186 415 H 1734"
+     id="path6" />
+  <path
+     class="edge"
+    d="M 186 415 V 460"
+     id="path7" />
+  <path
+     class="edge"
+    d="M 444 415 V 460"
+     id="path8" />
+  <path
+     class="edge"
+    d="M 702 415 V 460"
+     id="path9" />
+  <path
+     class="edge"
+    d="M 960 415 V 460"
+     id="path10" />
+  <path
+     class="edge"
+    d="M 1218 415 V 460"
+     id="path11" />
+  <path
+     class="edge"
+    d="M 1476 415 V 460"
+     id="path12" />
+  <path
+     class="edge"
+    d="M 1734 415 V 460"
+     id="path13" />
+  <!-- Sales 30,000 -->
+  <g
+     id="g16">
+    <rect
+       class="node"
+       x="66"
+      y="460"
+       width="240"
+      height="540"
+       rx="14"
+       id="rect13" />
+    <text
+       x="186"
+      y="515"
+       text-anchor="middle"
+       class="div"
+       id="text13">Sales</text>
+    <text
+       x="186"
+      y="760"
+       text-anchor="middle"
+       class="head"
+       id="text14">30,000</text>
+    <text
+       x="186"
+      y="812"
+       text-anchor="middle"
+       class="pct"
+       id="text15">38%</text>
+    <rect
+      x="98"
+      y="868"
+      width="176"
+      height="48"
+      rx="24"
+       fill="#F2A93B"
+       fill-opacity="0.15"
+       id="rect15" />
+    <text
+       x="186"
+      y="900"
+       text-anchor="middle"
+       class="pilltx"
+       fill="#F2A93B"
+       id="text16">public-facing</text>
+  </g>
+  <!-- Local Branches 20,000 -->
+  <g
+     id="g20">
+    <rect
+       class="node"
+       x="324"
+      y="460"
+       width="240"
+      height="540"
+       rx="14"
+       id="rect16" />
+    <text
+       x="444"
+      y="515"
+       text-anchor="middle"
+       class="div"
+       id="text17">Local Branches</text>
+    <text
+       x="444"
+      y="760"
+       text-anchor="middle"
+       class="head"
+       id="text18">20,000</text>
+    <text
+       x="444"
+      y="812"
+       text-anchor="middle"
+       class="pct"
+       id="text19">25%</text>
+    <rect
+      x="356"
+      y="868"
+      width="176"
+      height="48"
+      rx="24"
+       fill="#F2A93B"
+       fill-opacity="0.15"
+       id="rect19" />
+    <text
+       x="444"
+      y="900"
+       text-anchor="middle"
+       class="pilltx"
+       fill="#F2A93B"
+       id="text20">public-facing</text>
+  </g>
+  <!-- Credit / Loans 10,000 -->
+  <g
+     id="g24">
+    <rect
+       class="node"
+       x="582"
+      y="460"
+       width="240"
+      height="540"
+       rx="14"
+       id="rect20" />
+    <text
+       x="702"
+      y="515"
+       text-anchor="middle"
+       class="div"
+       id="text21">Credit / Loans</text>
+    <text
+       x="702"
+      y="760"
+       text-anchor="middle"
+       class="head"
+       id="text22">10,000</text>
+    <text
+       x="702"
+      y="812"
+       text-anchor="middle"
+       class="pct"
+       id="text23">13%</text>
+    <rect
+      x="634"
+      y="868"
+      width="136"
+      height="48"
+      rx="24"
+       fill="#F04438"
+       fill-opacity="0.15"
+       id="rect23" />
+    <text
+       x="702"
+      y="900"
+       text-anchor="middle"
+       class="pilltx"
+       fill="#F04438"
+       id="text24">sensitive</text>
+  </g>
+  <!-- Developers 8,000 (same level) -->
+  <g
+     id="g28">
+    <rect
+       class="node"
+       x="840"
+      y="460"
+       width="240"
+      height="540"
+       rx="14"
+       id="rect24" />
+    <text
+       x="960"
+      y="515"
+       text-anchor="middle"
+       class="div"
+       id="text25">Developers</text>
+    <text
+       x="960"
+      y="760"
+       text-anchor="middle"
+       class="head"
+       id="text26">8,000</text>
+    <text
+       x="960"
+      y="812"
+       text-anchor="middle"
+       class="pct"
+       id="text27">10%</text>
+    <rect
+      x="892"
+      y="868"
+      width="136"
+      height="48"
+      rx="24"
+       fill="#57C39A"
+       fill-opacity="0.15"
+       id="rect27" />
+    <text
+       x="960"
+      y="900"
+       text-anchor="middle"
+       class="pilltx"
+       fill="#57C39A"
+       id="text28">technical</text>
+  </g>
+  <!-- IT 5,000 -->
+  <g
+     id="g32">
+    <rect
+       class="node"
+       x="1098"
+      y="460"
+       width="240"
+      height="540"
+       rx="14"
+       id="rect28" />
+    <text
+       x="1218"
+      y="515"
+       text-anchor="middle"
+       class="div"
+       id="text29">IT</text>
+    <text
+       x="1218"
+      y="760"
+       text-anchor="middle"
+       class="head"
+       id="text30">5,000</text>
+    <text
+       x="1218"
+      y="812"
+       text-anchor="middle"
+       class="pct"
+       id="text31">6%</text>
+    <rect
+      x="1150"
+      y="868"
+      width="136"
+      height="48"
+      rx="24"
+       fill="#57C39A"
+       fill-opacity="0.15"
+       id="rect31" />
+    <text
+       x="1218"
+      y="900"
+       text-anchor="middle"
+       class="pilltx"
+       fill="#57C39A"
+       id="text32">technical</text>
+  </g>
+  <!-- Risk 4,000 -->
+  <g
+     id="g36">
+    <rect
+       class="node"
+       x="1356"
+      y="460"
+       width="240"
+      height="540"
+       rx="14"
+       id="rect32" />
+    <text
+       x="1476"
+      y="515"
+       text-anchor="middle"
+       class="div"
+       id="text33">Risk</text>
+    <text
+       x="1476"
+      y="760"
+       text-anchor="middle"
+       class="head"
+       id="text34">4,000</text>
+    <text
+       x="1476"
+      y="812"
+       text-anchor="middle"
+       class="pct"
+       id="text35">5%</text>
+    <rect
+      x="1408"
+      y="868"
+      width="136"
+      height="48"
+      rx="24"
+       fill="#F04438"
+       fill-opacity="0.15"
+       id="rect35" />
+    <text
+       x="1476"
+      y="900"
+       text-anchor="middle"
+       class="pilltx"
+       fill="#F04438"
+       id="text36">sensitive</text>
+  </g>
+  <!-- Marketing 3,000 -->
+  <g
+     id="g40">
+    <rect
+       class="node"
+       x="1614"
+      y="460"
+       width="240"
+      height="540"
+       rx="14"
+       id="rect36" />
+    <text
+       x="1734"
+      y="515"
+       text-anchor="middle"
+       class="div"
+       id="text37">Marketing</text>
+    <text
+       x="1734"
+      y="760"
+       text-anchor="middle"
+       class="head"
+       id="text38">3,000</text>
+    <text
+       x="1734"
+      y="812"
+       text-anchor="middle"
+       class="pct"
+       id="text39">4%</text>
+    <rect
+      x="1646"
+      y="868"
+      width="176"
+      height="48"
+      rx="24"
+       fill="#F2A93B"
+       fill-opacity="0.15"
+       id="rect39" />
+    <text
+       x="1734"
+      y="900"
+       text-anchor="middle"
+       class="pilltx"
+       fill="#F2A93B"
+       id="text40">public-facing</text>
+  </g>
+</svg>

@@ -1,0 +1,105 @@
+# The seeded "work in progress" for Dinesh's Lenora app - a voice-assistant
+# banking starter. Read-only seed source for the lenora-seed Job (copied into
+# the workbench PVC on first creation). Lenora is the in-fiction reason Dinesh
+# needs VS Code with the Zoo Code extension and the OpenCode CLI (corporate-scenario.adoc :73).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lenora-seed
+  namespace: lenora-dev
+  labels:
+    app: lenora-workbench
+data:
+  README.md: |-
+    # Lenora
+
+    Voice-assistant banking app - work in progress.
+
+    Lenora answers spoken questions ("what's my balance?") against the
+    Fed Aura Capital AI gateway. The gateway URL and API key are provided
+    at runtime via environment variables (`GATEWAY_URL`, `GATEWAY_KEY`).
+
+    ## Layout
+
+    - `assistant.py` - the voice loop: mic -> gateway -> spoken reply
+    - `requirements.txt` - dependencies (not yet installed)
+
+    ## Status
+
+    - [x] gateway endpoint shape (OpenAI-compatible `/v1/chat/completions`)
+    - [x] voice loop skeleton
+    - [ ] transcript-to-intent mapping (balance / transfer / rates)
+    - [ ] account context from the core banking mock
+  assistant.py: |-
+    """Lenora - voice-assistant banking app (work in progress).
+
+    The voice loop: read a line of speech-to-text input, ask the Fed Aura
+    Capital AI gateway what to say, speak it back. The gateway is the
+    OpenAI-compatible endpoint of the MaaS gateway - URL and key come from
+    the environment, nothing is hard-coded.
+    """
+
+    import json
+    import os
+    import sys
+    from urllib import error, request
+
+
+    GATEWAY_URL = os.environ.get("GATEWAY_URL", "")
+    GATEWAY_KEY = os.environ.get("GATEWAY_KEY", "")
+
+    # The model name is whatever the developer's division is entitled to -
+    # picked by the requester, not baked in here.
+    MODEL = os.environ.get("LENORA_MODEL", "")
+
+
+    def ask_gateway(text: str) -> str:
+        """Send one turn to the gateway and return the reply text."""
+        if not GATEWAY_URL or not GATEWAY_KEY:
+            return "(gateway not configured - set GATEWAY_URL and GATEWAY_KEY)"
+
+        url = GATEWAY_URL.rstrip("/") + "/v1/chat/completions"
+        payload = {
+            "model": MODEL,
+            "messages": [
+                {"role": "system", "content": "You are Lenora, a polite voice assistant for Fed Aura Capital customers."},
+                {"role": "user", "content": text},
+            ],
+        }
+        req = request.Request(
+            url,
+            data=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {GATEWAY_KEY}", "Content-Type": "application/json"},
+        )
+        try:
+            with request.urlopen(req, timeout=30) as resp:
+                body = json.loads(resp.read())
+                return body["choices"][0]["message"]["content"]
+        except error.HTTPError as e:
+            return f"(gateway error {e.code} - check the model name and caps)"
+
+
+
+
+    def main() -> int:
+        print("Lenora voice loop - type 'quit' to exit")
+        print("  GATEWAY_URL set:", bool(GATEWAY_URL), "| GATEWAY_KEY set:", bool(GATEWAY_KEY))
+        while True:
+            try:
+                heard = input("you> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return 0
+            if not heard or heard.lower() in ("quit", "exit"):
+                return 0
+            print("lenora>", ask_gateway(heard))
+        return 0
+
+
+    if __name__ == "__main__":
+        sys.exit(main())
+  requirements.txt: |-
+    # Lenora - voice-assistant banking app (not yet installed)
+    # speech-to-text and text-to-speech glue for the voice loop
+    openai-whisper
+    pyttsx3

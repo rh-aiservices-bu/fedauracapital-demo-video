@@ -1,0 +1,338 @@
+#!/usr/bin/env bash
+# Set up the Fed Aura Capital demo: seven divisions, six models (on-prem simulated,
+# cloud GLM-backed), hourly + monthly caps.
+#
+# A fully working, CPU-only replica of the Fed Aura Capital setup. The on-prem trio
+# is the llm-d inference simulator with convincing names - no GPUs. The cloud trio
+# are real GLM-backed external models (real spend).
+#
+# Creates 14 htpasswd users across seven groups (2 per division):
+#   fedaura-sales:      dwight-from-sales, jim-from-sales
+#   fedaura-branch:     andy-from-branch, pete-from-branch
+#   fedaura-credit:     lane-from-credit, oscar-from-credit
+#   fedaura-developers: richard-from-developers, dinesh-from-developers
+#   fedaura-it:         gilfoyle-from-it, jared-from-it
+#   fedaura-risk:       toby-from-risk, angela-from-risk
+#   fedaura-marketing:  don-from-marketing, peggy-from-marketing
+#
+# Deploys three simulator-backed on-prem models (self-hosted-models) and three
+# external cloud models (external-models, backed by GLM 5.3 on rhai-tmm.dev - no
+# pods) and applies
+# the MaaS governance CRDs (model refs, auth policies, subscriptions).
+# The base guide's simulator model (facebook-opt-125m-simulated) stays deployed -
+# its shipped simulator-access policy is removed so it never shows in a Fed Aura
+# model list; cleanup-demo.sh restores the policy.
+#
+# Usage:
+#   ./setup-demo.sh                         # password prompted, or set DEMO_PASSWORD
+#   DEMO_PASSWORD='s3cret' ./setup-demo.sh
+#
+# Reverse with ./cleanup-demo.sh
+set -euo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+GROUP_SALES=fedaura-sales
+GROUP_BRANCH=fedaura-branch
+GROUP_CREDIT=fedaura-credit
+GROUP_DEVELOPERS=fedaura-developers
+GROUP_IT=fedaura-it
+GROUP_RISK=fedaura-risk
+GROUP_MARKETING=fedaura-marketing
+
+USERS_SALES=(dwight-from-sales jim-from-sales)
+USERS_BRANCH=(andy-from-branch pete-from-branch)
+USERS_CREDIT=(lane-from-credit oscar-from-credit)
+USERS_DEVELOPERS=(richard-from-developers dinesh-from-developers)
+USERS_IT=(gilfoyle-from-it jared-from-it)
+USERS_RISK=(toby-from-risk angela-from-risk)
+USERS_MARKETING=(don-from-marketing peggy-from-marketing)
+ALL_USERS=("${USERS_SALES[@]}" "${USERS_BRANCH[@]}" "${USERS_CREDIT[@]}" \
+  "${USERS_DEVELOPERS[@]}" "${USERS_IT[@]}" "${USERS_RISK[@]}" "${USERS_MARKETING[@]}")
+
+SECRET=fedaura-htpasswd
+IDP=fedaura-demo
+WORKDIR=${WORKDIR:-$(mktemp -d)}
+
+# Models: name:namespace pairs (all six, used for the MaaSModelRef Ready wait)
+MODELS="gpt-oss-120b:self-hosted-models kimi-k3:self-hosted-models nemotron-lightning:self-hosted-models claude-opus-5-1:external-models gemini-3-pro:external-models terra-large-context:external-models"
+# On-prem models run in-cluster pods; the cloud three are ExternalModels (no pods)
+ONPREM_MODELS="gpt-oss-120b:self-hosted-models kimi-k3:self-hosted-models nemotron-lightning:self-hosted-models"
+# External cloud provider Secret (name must match manifests/models-cloud-external.yaml)
+CLOUD_KEY_SECRET=fedaura-cloud-key
+CLOUD_ENV="${DIR}/../../ignore/fedaura-cloud.env"
+
+# --- prerequisites ---
+
+command -v htpasswd >/dev/null || { echo "htpasswd not found (install httpd-tools / apache2-utils)"; exit 1; }
+command -v jq >/dev/null || { echo "jq not found"; exit 1; }
+oc whoami >/dev/null 2>&1 || { echo "not logged in to a cluster"; exit 1; }
+
+echo "==> Checking existing setup"
+if ! oc get maasmodelref facebook-opt-125m-simulated -n llm >/dev/null 2>&1; then
+  echo "ERROR: facebook-opt-125m-simulated MaaSModelRef not found in namespace llm."
+  echo "Run setup-maas.sh --model simulator first."
+  exit 1
+fi
+
+PHASE=$(oc get maasmodelref facebook-opt-125m-simulated -n llm -o jsonpath='{.status.phase}' 2>/dev/null || echo "unknown")
+if [ "$PHASE" != "Ready" ]; then
+  echo "WARNING: facebook-opt-125m-simulated phase is '${PHASE}', not Ready."
+  echo "The demo may not work correctly. Continue anyway? (Ctrl+C to abort)"
+  sleep 3
+fi
+
+# --- password ---
+
+if [ -z "${DEMO_PASSWORD:-}" ]; then
+  if [ ! -t 0 ]; then
+    echo "ERROR: DEMO_PASSWORD not set and stdin is not a TTY (background/non-interactive run) — pass the DEMO_PASSWORD env" >&2
+    exit 1
+  fi
+  read -rsp "Password for demo users: " DEMO_PASSWORD; echo
+fi
+[ -n "$DEMO_PASSWORD" ] || { echo "empty password"; exit 1; }
+
+# --- oauth backup ---
+
+echo "==> Backing up oauth/cluster to ${WORKDIR}/oauth-cluster.backup.yaml"
+oc get oauth cluster -o yaml > "${WORKDIR}/oauth-cluster.backup.yaml"
+
+# --- htpasswd users ---
+
+echo "==> Generating htpasswd for: ${ALL_USERS[*]}"
+HT="${WORKDIR}/fedaura-demo.htpasswd"
+htpasswd -c -B -b "$HT" "${ALL_USERS[0]}" "$DEMO_PASSWORD" >/dev/null 2>&1
+for u in "${ALL_USERS[@]:1}"; do htpasswd -B -b "$HT" "$u" "$DEMO_PASSWORD" >/dev/null 2>&1; done
+
+echo "==> Creating secret ${SECRET} in openshift-config"
+oc create secret generic "$SECRET" --from-file=htpasswd="$HT" -n openshift-config \
+  --dry-run=client -o yaml | oc apply -f -
+
+if oc get oauth cluster -o jsonpath='{.spec.identityProviders[*].name}' | tr ' ' '\n' | grep -qx "$IDP"; then
+  echo "==> Identity provider ${IDP} already present, skipping"
+else
+  echo "==> Adding identity provider ${IDP} (additive - existing providers untouched)"
+  oc patch oauth cluster --type=json -p "[{\"op\":\"add\",\"path\":\"/spec/identityProviders/-\",\"value\":{\"name\":\"${IDP}\",\"mappingMethod\":\"claim\",\"type\":\"HTPasswd\",\"htpasswd\":{\"fileData\":{\"name\":\"${SECRET}\"}}}}]"
+fi
+
+# --- groups ---
+
+create_group() {
+  local grp="$1"; shift
+  oc adm groups new "$grp" "$@" 2>/dev/null || \
+    { for u in "$@"; do oc adm groups add-users "$grp" "$u" >/dev/null 2>&1 || true; done; }
+  echo "  ${grp}: $*"
+}
+echo "==> Creating groups"
+create_group "$GROUP_SALES"      "${USERS_SALES[@]}"
+create_group "$GROUP_BRANCH"     "${USERS_BRANCH[@]}"
+create_group "$GROUP_CREDIT"     "${USERS_CREDIT[@]}"
+create_group "$GROUP_DEVELOPERS" "${USERS_DEVELOPERS[@]}"
+create_group "$GROUP_IT"         "${USERS_IT[@]}"
+create_group "$GROUP_RISK"       "${USERS_RISK[@]}"
+create_group "$GROUP_MARKETING"  "${USERS_MARKETING[@]}"
+
+# --- self-hosted-models + external-models namespaces ---
+
+echo "==> Creating self-hosted-models and external-models namespaces"
+oc apply -f "${DIR}/manifests/namespace-external-models.yaml"
+
+# --- external cloud provider Secret (never committed) ---
+
+[ -f "$CLOUD_ENV" ] || { echo "ERROR: ${CLOUD_ENV} not found - it holds FEDAURA_CLOUD_KEY for the external cloud models (gitignored)"; exit 1; }
+# shellcheck disable=SC1090
+. "$CLOUD_ENV"
+[ -n "${FEDAURA_CLOUD_KEY:-}" ] || { echo "ERROR: FEDAURA_CLOUD_KEY not set in ${CLOUD_ENV}"; exit 1; }
+echo "==> Creating external cloud provider Secret (ipp-managed)"
+oc create secret generic "$CLOUD_KEY_SECRET" \
+  --from-literal=api-key="$FEDAURA_CLOUD_KEY" -n external-models \
+  --dry-run=client -o yaml | oc apply -f - >/dev/null
+oc label secret "$CLOUD_KEY_SECRET" -n external-models \
+  inference.llm-d.ai/ipp-managed=true --overwrite
+
+# --- deploy models ---
+
+echo "==> Deploying on-prem LLMInferenceService and external cloud model resources"
+oc apply -f "${DIR}/manifests/models-onprem.yaml"
+oc apply -f "${DIR}/manifests/models-cloud-external.yaml"
+
+echo "==> Waiting for on-prem simulator pods (up to 5 min)..."
+for ref in $ONPREM_MODELS; do
+  name="${ref%%:*}"; ns="${ref##*:}"
+  timeout=300; elapsed=0
+  while true; do
+    ready=$(oc get pods -n "$ns" -l "app.kubernetes.io/name=${name}" --no-headers 2>/dev/null \
+      | grep -c "Running" || true)
+    if [ "$ready" -ge 1 ]; then
+      echo "  ${ns}/${name}: simulator pod Running"
+      break
+    fi
+    if [ "$elapsed" -ge "$timeout" ]; then
+      echo "  WARNING: timeout waiting for ${name} pod in ${ns}"
+      break
+    fi
+    sleep 5; elapsed=$((elapsed+5))
+  done
+done
+
+# --- MaaSModelRef ---
+
+echo "==> Applying MaaSModelRef resources"
+oc apply -f "${DIR}/manifests/maas-models.yaml"
+
+# --- auth policies and subscriptions ---
+
+echo "==> Applying auth policies"
+oc apply -f "${DIR}/manifests/auth-policies.yaml"
+# Hide the base guide's simulator model: remove the shipped simulator-access
+# policy (grants system:authenticated). The model itself stays deployed - it is
+# the setup-maas.sh health proxy checked above - but with no auth policy it is
+# invisible in every Fed Aura model list and 403s when addressed directly.
+echo "==> Hiding the base simulator model (removing shipped simulator-access policy)"
+oc delete maasauthpolicy simulator-access -n models-as-a-service --ignore-not-found
+
+echo "==> Applying subscriptions"
+oc apply -f "${DIR}/manifests/subscriptions.yaml"
+
+# --- wait for MaaSModelRef Ready ---
+
+echo "==> Waiting for MaaSModelRef resources to reach Ready (up to 5 min)..."
+for ref in $MODELS; do
+  name="${ref%%:*}"; ns="${ref##*:}"
+  timeout=300; elapsed=0
+  while true; do
+    phase=$(oc get maasmodelref "$name" -n "$ns" -o jsonpath='{.status.phase}' 2>/dev/null || echo "")
+    if [ "$phase" = "Ready" ]; then
+      echo "  ${name} (${ns}): Ready"
+      break
+    fi
+    if [ "$elapsed" -ge "$timeout" ]; then
+      echo "  WARNING: ${name} (${ns}) still in phase '${phase}' after ${timeout}s"
+      echo "  Check: oc get maasmodelref ${name} -n ${ns} -o yaml"
+      break
+    fi
+    sleep 5; elapsed=$((elapsed+5))
+  done
+done
+
+# --- priority check ---
+
+echo "==> Checking for priority conflicts"
+CONFLICTS=$(oc get maassubscription -n models-as-a-service -o json 2>/dev/null \
+  | jq -r '.items[] | select(.metadata.name | startswith("fedaura-") | not) | select(.spec.priority >= 30) | .metadata.name' 2>/dev/null || true)
+if [ -n "$CONFLICTS" ]; then
+  echo "  WARNING: These non-Fed-Aura subscriptions have priority >= 30 and may interfere:"
+  echo "$CONFLICTS" | sed 's/^/    /'
+  echo "  The Fed Aura subscriptions also use priority 30. Higher priority wins."
+fi
+
+
+# --- tech preview dashboard features (playground, AI assets) ---
+
+echo "==> Configuring tech preview dashboard features (playground, AI assets)"
+NEED_RESTART=0
+
+# The Gen AI Studio playground reads this ConfigMap at boot; without it the
+# Playground page hangs on Loading (the /gen-ai/api/v1/aaa/mcps call 404s).
+if ! oc get cm gen-ai-aa-mcp-servers -n redhat-ods-applications >/dev/null 2>&1; then
+  echo "  creating gen-ai-aa-mcp-servers ConfigMap"
+  oc create -f - <<'EOF'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-mcp-servers
+  namespace: redhat-ods-applications
+data:
+  mcp_servers.json: "[]"
+EOF
+  NEED_RESTART=1
+fi
+
+TP_FLAGS="genAiStudio genAiTracing promptManagement globalProjectPrompts aiAssetCustomEndpoints agentsCatalog agentOps agentConfigManagement modelAsService vLLMDeploymentOnMaaS llmGatewayField llmdTemplates guardrails toolCalling externalModels externalVectorStores mcpCatalog mcpRegistry observabilityDashboard deploymentWizardYAMLViewer connectionTest projectRBAC roleManagement featureStoreAdmin trainingJobs enablement"
+NEED_PATCH=0
+for flag in $TP_FLAGS; do
+  val=$(oc get odhdashboardconfig odh-dashboard-config -n redhat-ods-applications \
+    -o jsonpath="{.spec.dashboardConfig.$flag}" 2>/dev/null || echo "")
+  [ "$val" != "true" ] && NEED_PATCH=1
+done
+if [ "$NEED_PATCH" = "1" ]; then
+  echo "  enabling tech preview flags in odh-dashboard-config"
+  oc patch odhdashboardconfig odh-dashboard-config -n redhat-ods-applications --type=merge \
+    -p '{"spec":{"dashboardConfig":{"genAiStudio":true,"genAiTracing":true,"promptManagement":true,"globalProjectPrompts":true,"aiAssetCustomEndpoints":true,"agentsCatalog":true,"agentOps":true,"agentConfigManagement":true,"modelAsService":true,"vLLMDeploymentOnMaaS":true,"llmGatewayField":true,"llmdTemplates":true,"guardrails":true,"toolCalling":true,"externalModels":true,"externalVectorStores":true,"mcpCatalog":true,"mcpRegistry":true,"observabilityDashboard":true,"deploymentWizardYAMLViewer":true,"connectionTest":true,"projectRBAC":true,"roleManagement":true,"featureStoreAdmin":true,"trainingJobs":true,"enablement":true}}}'
+  NEED_RESTART=1
+fi
+
+if [ "$NEED_RESTART" = "1" ]; then
+  echo "  restarting the dashboard to pick up the changes"
+  oc rollout restart deploy/rhods-dashboard -n redhat-ods-applications
+  oc rollout status deploy/rhods-dashboard -n redhat-ods-applications --timeout=300s >/dev/null 2>&1 || true
+else
+  echo "  already configured, skipping"
+fi
+
+# --- Dinesh's Lenora workbench (scene-5 right pane) ---
+
+echo "==> Creating Dinesh's Lenora workbench project (lenora-dev + empty lenora-prod)"
+oc apply -f "${DIR}/manifests/lenora/00-namespace.yaml"
+oc apply -f "${DIR}/manifests/lenora/20-rolebinding.yaml"
+# seed ConfigMap before the workbench file - the lenora-seed Job (10-workbench.yaml)
+# mounts it; a single oc apply of the directory orders by filename and works too
+oc apply -f "${DIR}/manifests/lenora/30-seed.yaml"
+oc apply -f "${DIR}/manifests/lenora/10-workbench.yaml"
+
+echo "==> Waiting for the Lenora workbench to be ready (up to 10 min)..."
+if oc get pod lenora-workbench-0 -n lenora-dev -o jsonpath='{.status.phase}' 2>/dev/null | grep -qx "Running" \
+  || oc wait --for=condition=Ready notebook/lenora-workbench -n lenora-dev --timeout=600s >/dev/null 2>&1; then
+  echo "  workbench ready"
+else
+  echo "  WARNING: workbench not ready yet (first image pull through the internal registry can take several minutes)"
+  echo "  check: oc get pod -n lenora-dev"
+fi
+
+# The seed Job installs Zoo Code and the OpenCode CLI after the notebook pod
+# may already be booting - a running code-server only enumerates extensions at
+# startup, so an externally-added extension won't activate until the server
+# restarts. If the Job performed an ACTUAL seed (not the skip path), bounce the
+# pod once so the first extension-host boot sees Zoo Code. The wait is
+# generous: the OpenCode install downloads ~204MB on first seed.
+SEED_STATUS=$(oc wait --for=condition=complete job/lenora-seed -n lenora-dev --timeout=600s >/dev/null 2>&1 \
+  && oc logs -n lenora-dev job/lenora-seed --tail=5 2>/dev/null || echo "seed job failed")
+if echo "$SEED_STATUS" | grep -q "seeded /work/lenora + Zoo Code extension + OpenCode CLI"; then
+  echo "==> Seed installed fresh state - bouncing the workbench pod so code-server loads Zoo Code at boot"
+  oc delete pod lenora-workbench-0 -n lenora-dev --wait=false
+  oc wait --for=condition=Ready pod/lenora-workbench-0 -n lenora-dev --timeout=600s >/dev/null 2>&1 \
+    && echo "  workbench ready with Zoo Code + OpenCode pre-installed" \
+    || echo "  WARNING: workbench not ready yet - check: oc get pod -n lenora-dev"
+elif echo "$SEED_STATUS" | grep -q "already present"; then
+  echo "  seed state already present - no bounce needed"
+else
+  echo "  WARNING: seed job did not complete cleanly - check: oc logs -n lenora-dev job/lenora-seed"
+fi
+
+# --- summary ---
+
+echo
+echo "Identity providers:"
+oc get oauth cluster -o jsonpath='{range .spec.identityProviders[*]}  {.name} ({.type}){"\n"}{end}'
+echo
+echo "Groups:"
+for grp in "$GROUP_SALES" "$GROUP_BRANCH" "$GROUP_CREDIT" "$GROUP_DEVELOPERS" "$GROUP_IT" "$GROUP_RISK" "$GROUP_MARKETING"; do
+  oc get group "$grp" -o jsonpath='{.metadata.name}{"\n"}' 2>/dev/null || true
+done
+echo
+echo "Models:"
+oc get maasmodelref -A --no-headers 2>/dev/null | awk '{printf "  %-35s %-20s %s\n", $2, $1, $5}'
+echo "  (facebook-opt-125m-simulated is the base guide's health model - hidden from demo model lists)"
+echo
+echo "Lenora workbench (dinesh-from-developers, lenora-dev namespace):"
+WB_PHASE=$(oc get pod lenora-workbench-0 -n lenora-dev -o jsonpath='{.status.phase}' 2>/dev/null || echo "")
+echo "  lenora-workbench pod: ${WB_PHASE:-not found - check the lenora manifests}"
+echo
+echo "Subscriptions:"
+oc get maassubscription -n models-as-a-service -o name 2>/dev/null | grep fedaura | sed 's/^/  /' || true
+echo
+echo "Setup complete. The oauth pods restart before new users can log in (usually under a minute)."
+echo "Backup and htpasswd kept in: ${WORKDIR}"
+echo
+echo "Next: ./run-demo.sh"

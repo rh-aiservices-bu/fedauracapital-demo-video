@@ -1,0 +1,298 @@
+# Fed Aura Capital - estimated cost (Perses dashboard CR).
+#
+# Single source of cost truth: MaaSSubscription.spec.modelRefs[].billingRate.
+# perToken (dollars = tokens x perToken). Per-branch multipliers use the
+# DOLLARS-PER-MILLION form `* <perM> / 1000000`, where perM = perToken x
+# 1000000 (perToken "0.000003" -> perM 3.0). The usage gateway's LogQL parser
+# collapses float literals with MORE than 6 decimal places to 0 (verified
+# live: `* 0.0000005` and `* 5e-7` both return 0), so the raw perToken string
+# is NEVER inlined as a float - the /1000000 form is exact. The multipliers
+# are REGENERATED at apply time by apply-usage-dashboards.sh from the LIVE
+# MaaSSubscriptions, so changing demo/corporate-scenario/manifests/
+# subscriptions.yaml is enough; the values committed here are the decided
+# demo rates (what a manual apply uses).
+#
+# Per-model cost prices the UPSTREAM glm-53-flash label: all cloud traffic
+# collapses into that one slug (claude-opus-5-1, gemini-3-pro and
+# terra-large-context are ExternalModels sharing one upstream), so the
+# claude/gemini/terra lines display under the relabel at the upstream
+# glm-53-flash rate until the model-label source lands. Per-division cost is
+# exact - the subscription label is set by the gateway.
+# Datasource creds + console gotchas: see apply-usage-dashboards.sh.
+# Subscription is a STATIC list (the gateway's /label/*/values endpoints
+# answer 200 with no data). Same YAML gotchas as the other Fed Aura
+# dashboards: layout "y" keys quoted (YAML 1.1 parses unquoted y as boolean
+# true), and label_format Go-template values in backticks sitting BEFORE
+# `| unwrap`.
+# The -admin CR-name suffix HIDES the tab from non-admin console users: the
+# dashboard list is not k8s RBAC - dashboards whose CR name ends in "-admin"
+# are filtered out for users without cluster-monitoring-view (odh-dashboard
+# dashboardUtils.ts, verified). apply-usage-dashboards.sh migrates the legacy
+# non-admin CR names away.
+# See apply-usage-dashboards.sh.
+apiVersion: perses.dev/v1alpha2
+kind: PersesDashboard
+metadata:
+  name: dashboard-fedaura-usage-cost-admin
+  namespace: redhat-ods-monitoring
+spec:
+  config:
+    display:
+      name: "Fed Aura · Estimated cost"
+      description: "Estimated spend: dollars = tokens x MaaSSubscription billingRate.perToken. Per-model cost prices the upstream glm-53-flash label (all cloud traffic collapses into it - claude/gemini/terra display under the relabel at the upstream rate until the model-label source lands)."
+    duration: 24h
+    variables:
+      - kind: ListVariable
+        spec:
+          allowAllValue: true
+          allowMultiple: true
+          customAllValue: ".*"
+          defaultValue: "$__all"
+          display:
+            name: "Subscription"
+          name: subscription
+          plugin:
+            kind: StaticListVariable
+            spec:
+              values:
+                - label: "Sales"
+                  value: "fedaura-sales"
+                - label: "Local Branches"
+                  value: "fedaura-branch"
+                - label: "Credit / Loans"
+                  value: "fedaura-credit"
+                - label: "Developers"
+                  value: "fedaura-developers"
+                - label: "IT"
+                  value: "fedaura-it"
+                - label: "Marketing"
+                  value: "fedaura-marketing"
+    panels:
+      totalCost:
+        kind: Panel
+        spec:
+          display:
+            name: "Total estimated cost"
+            description: "All divisions and models: tokens priced with each model's MaaSSubscription billingRate.perToken."
+          plugin:
+            kind: StatChart
+            spec:
+              calculation: last
+              format:
+                decimalPlaces: 2
+                unit: usd
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: LokiTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: LokiDatasource
+                      name: usage-logs-all
+                    query: >-
+                      sum((sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="glm-53-flash",
+                      response_type="hit"} | label_format model="{{ if eq
+                      .model `glm-53-flash` }}claude-opus-5-1{{ else }}{{
+                      .model }}{{ end }}" | unwrap tokens_total
+                      [$__range])) * 3.0 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="gpt-oss/120b",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="kimi/k3",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="nemotron/3.5-lightning",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)) or vector(0)
+      costByDivision:
+        kind: Panel
+        spec:
+          display:
+            name: "Estimated cost by division"
+            description: "Dollars per division over the selected time window - tokens priced with each model's MaaSSubscription billingRate.perToken. Spans all models (not filtered by the Model picker)."
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                mode: table
+                position: bottom
+                values: []
+              visual:
+                areaOpacity: 1
+                connectNulls: true
+                display: line
+                lineWidth: 3
+                pointRadius: 6
+                showPoints: always
+                stack: all
+              yAxis:
+                format:
+                  unit: usd
+                min: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: LokiTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: LokiDatasource
+                      name: usage-logs-all
+                    query: >-
+                      sum by (division)
+                      ((sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="glm-53-flash",
+                      response_type="hit"} | label_format model="{{ if eq
+                      .model `glm-53-flash` }}claude-opus-5-1{{ else }}{{
+                      .model }}{{ end }}" | label_format division="{{ if eq
+                      .subscription `fedaura-sales` }}Sales{{ else if eq
+                      .subscription `fedaura-branch` }}Local Branches{{ else
+                      if eq .subscription `fedaura-credit` }}Credit /
+                      Loans{{ else if eq .subscription `fedaura-developers`
+                      }}Developers{{ else if eq .subscription `fedaura-it`
+                      }}IT{{ else if eq .subscription `fedaura-marketing`
+                      }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
+                      unwrap tokens_total
+                      [$__range])) * 3.0 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="gpt-oss/120b",
+                      response_type="hit"} | label_format division="{{ if eq
+                      .subscription `fedaura-sales` }}Sales{{ else if eq
+                      .subscription `fedaura-branch` }}Local Branches{{ else
+                      if eq .subscription `fedaura-credit` }}Credit /
+                      Loans{{ else if eq .subscription `fedaura-developers`
+                      }}Developers{{ else if eq .subscription `fedaura-it`
+                      }}IT{{ else if eq .subscription `fedaura-marketing`
+                      }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
+                      unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="kimi/k3",
+                      response_type="hit"} | label_format division="{{ if eq
+                      .subscription `fedaura-sales` }}Sales{{ else if eq
+                      .subscription `fedaura-branch` }}Local Branches{{ else
+                      if eq .subscription `fedaura-credit` }}Credit /
+                      Loans{{ else if eq .subscription `fedaura-developers`
+                      }}Developers{{ else if eq .subscription `fedaura-it`
+                      }}IT{{ else if eq .subscription `fedaura-marketing`
+                      }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
+                      unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="nemotron/3.5-lightning",
+                      response_type="hit"} | label_format division="{{ if eq
+                      .subscription `fedaura-sales` }}Sales{{ else if eq
+                      .subscription `fedaura-branch` }}Local Branches{{ else
+                      if eq .subscription `fedaura-credit` }}Credit /
+                      Loans{{ else if eq .subscription `fedaura-developers`
+                      }}Developers{{ else if eq .subscription `fedaura-it`
+                      }}IT{{ else if eq .subscription `fedaura-marketing`
+                      }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
+                      unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000))
+      costByModel:
+        kind: Panel
+        spec:
+          display:
+            name: "Estimated cost by model"
+            description: "Dollars per model over the selected time window. The model label carries the UPSTREAM served slug - all cloud traffic collapses into glm-53-flash, so claude/gemini/terra display under the relabel at the upstream rate."
+          plugin:
+            kind: TimeSeriesChart
+            spec:
+              legend:
+                mode: table
+                position: bottom
+                values: []
+              visual:
+                areaOpacity: 1
+                connectNulls: true
+                display: line
+                lineWidth: 3
+                pointRadius: 6
+                showPoints: always
+                stack: all
+              yAxis:
+                format:
+                  unit: usd
+                min: 0
+          queries:
+            - kind: TimeSeriesQuery
+              spec:
+                plugin:
+                  kind: LokiTimeSeriesQuery
+                  spec:
+                    datasource:
+                      kind: LokiDatasource
+                      name: usage-logs-all
+                    query: >-
+                      sum by (model)
+                      ((sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="glm-53-flash",
+                      response_type="hit"} | label_format model="{{ if eq
+                      .model `glm-53-flash` }}claude-opus-5-1{{ else }}{{
+                      .model }}{{ end }}" | unwrap tokens_total
+                      [$__range])) * 3.0 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="gpt-oss/120b",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="kimi/k3",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000)
+                      or
+                      (sum by (model, division)
+                      (sum_over_time({service_name="models-as-a-service",
+                      subscription=~"$subscription", model="nemotron/3.5-lightning",
+                      response_type="hit"} | unwrap tokens_total
+                      [$__range])) * 0.5 / 1000000))
+    layouts:
+      - kind: Grid
+        spec:
+          display:
+            collapse:
+              open: true
+            title: "Estimated cost"
+          items:
+            - content:
+                $ref: "#/spec/panels/totalCost"
+              x: 0
+              "y": 0
+              width: 6
+              height: 5
+            - content:
+                $ref: "#/spec/panels/costByDivision"
+              x: 0
+              "y": 5
+              width: 12
+              height: 8
+            - content:
+                $ref: "#/spec/panels/costByModel"
+              x: 12
+              "y": 5
+              width: 12
+              height: 8

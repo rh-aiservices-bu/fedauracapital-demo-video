@@ -1,0 +1,142 @@
+# Fed Aura Capital: one auth policy per division
+#
+# Auth policies grant, per division, exactly the models in the access matrix.
+# Everything else is hidden from the model list - and 403 at the API if addressed
+# directly.
+#
+# Access matrix (hourly token caps live in subscriptions.yaml):
+#   gpt-oss-120b            sales, credit, IT
+#   kimi-k3                 developers, IT
+#   nemotron-lightning      sales, credit, IT
+#   claude-opus-5-1         sales, IT, marketing, developers
+#   gemini-3-pro            IT, marketing
+#   terra-large-context     sales, IT, branch
+#
+# NOTE: the base guide's simulator model (facebook/opt-125m-simulated) is hidden
+# from the demo model lists: setup-demo.sh removes the shipped simulator-access
+# policy (system:authenticated) right after applying this file; cleanup-demo.sh
+# restores it.
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: fedaura-sales-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Sales Division"
+    openshift.io/description: "Sales may call Claude Opus 5.1, Terra (cloud) and gpt-oss 120B, Nemotron 30B (on-prem)"
+spec:
+  modelRefs:
+    - name: claude-opus-5-1
+      namespace: external-models
+    - name: gpt-oss-120b
+      namespace: self-hosted-models
+    - name: nemotron-lightning
+      namespace: self-hosted-models
+    - name: terra-large-context
+      namespace: external-models
+  subjects:
+    groups:
+      - name: fedaura-sales
+    users: []
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: fedaura-branch-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Branch Division"
+    openshift.io/description: "Branch may call Terra (cloud)"
+spec:
+  modelRefs:
+    - name: terra-large-context
+      namespace: external-models
+  subjects:
+    groups:
+      - name: fedaura-branch
+    users: []
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: fedaura-credit-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Credit / Loans Division"
+    openshift.io/description: "Credit may call gpt-oss 120B, Nemotron 30B (on-prem)"
+spec:
+  modelRefs:
+    - name: gpt-oss-120b
+      namespace: self-hosted-models
+    - name: nemotron-lightning
+      namespace: self-hosted-models
+  subjects:
+    groups:
+      - name: fedaura-credit
+    users: []
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: fedaura-developers-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Developers"
+    openshift.io/description: "Developers may call Claude Opus 5.1 (cloud) and the on-prem code model"
+spec:
+  modelRefs:
+    - name: kimi-k3
+      namespace: self-hosted-models
+    - name: claude-opus-5-1
+      namespace: external-models
+  subjects:
+    groups:
+      - name: fedaura-developers
+    users: []
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: fedaura-it-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - IT Division"
+    openshift.io/description: "IT runs the platform and the pilots - access to all six models"
+spec:
+  modelRefs:
+    - name: gpt-oss-120b
+      namespace: self-hosted-models
+    - name: kimi-k3
+      namespace: self-hosted-models
+    - name: nemotron-lightning
+      namespace: self-hosted-models
+    - name: claude-opus-5-1
+      namespace: external-models
+    - name: gemini-3-pro
+      namespace: external-models
+    - name: terra-large-context
+      namespace: external-models
+  subjects:
+    groups:
+      - name: fedaura-it
+    users: []
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: fedaura-marketing-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Marketing Division"
+    openshift.io/description: "Marketing may call Claude Opus 5.1, Gemini 3 Pro (cloud)"
+spec:
+  modelRefs:
+    - name: claude-opus-5-1
+      namespace: external-models
+    - name: gemini-3-pro
+      namespace: external-models
+  subjects:
+    groups:
+      - name: fedaura-marketing
+    users: []

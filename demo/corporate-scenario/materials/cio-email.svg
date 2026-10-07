@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- M1 - The CIO email. Spec: content/modules/ROOT/pages/corporate-scenario.adoc (Materials). 1920x1080. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <style>
+    .bg    { fill:#070B14; }
+    .win   { fill:#141C2E; stroke:#2A3550; stroke-width:1.5; }
+    .chrome{ fill:#101828; }
+    .dot   { }
+    .wt    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:22px; fill:#8C99AF; }
+    .lbl   { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:24px; fill:#8C99AF; }
+    .val   { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:26px; fill:#E9EEF6; }
+    .addr  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:24px; fill:#8C99AF; }
+    .subj  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:30px; font-weight:600; fill:#FFFFFF; }
+    .date  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:24px; fill:#8C99AF; }
+    .body  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:30px; fill:#C9D3E3; }
+    .closer{ font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:30px; font-weight:600; fill:#FFFFFF; }
+    .tldr  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:30px; font-weight:600; fill:#FFFFFF; }
+    .tldrbox{ fill:#1A2438; }
+    .tldrbar{ fill:#4ea8de; }
+    .rule  { stroke:#223052; stroke-width:1.5; }
+  </style>
+
+  <!-- backdrop -->
+  <rect class="bg" width="1920" height="1080"/>
+
+  <!-- mail window -->
+  <rect class="win" x="140" y="60" width="1640" height="960" rx="14"/>
+
+  <!-- window chrome -->
+  <rect class="chrome" x="140" y="60" width="1640" height="64" rx="14"/>
+  <rect class="chrome" x="140" y="104" width="1640" height="20"/>
+  <circle cx="182" cy="92" r="9" fill="#FF5F57"/>
+  <circle cx="214" cy="92" r="9" fill="#FEBC2E"/>
+  <circle cx="246" cy="92" r="9" fill="#28C840"/>
+  <text x="960" y="100" text-anchor="middle" class="wt">Mail — Inbox</text>
+
+  <!-- message header -->
+  <text x="210" y="180" class="lbl">From</text>
+  <text x="340" y="180"><tspan class="val">CIO Office</tspan><tspan class="addr" dx="10">&lt;cio@fedauracapital.example&gt;</tspan></text>
+  <text x="1710" y="180" text-anchor="end" class="date">Today, 9:02 AM</text>
+
+  <text x="210" y="228" class="lbl">To</text>
+  <text x="340" y="228" class="val">All employees</text>
+
+  <text x="210" y="276" class="lbl">Subject</text>
+  <text x="340" y="276" class="subj">One gateway for all AI - effective next month</text>
+
+  <line class="rule" x1="210" y1="310" x2="1710" y2="310"/>
+
+  <!-- body -->
+  <text x="210" y="366" class="body">Team,</text>
+
+  <!-- TL;DR block -->
+  <rect class="tldrbox" x="185" y="390" width="1550" height="112" rx="10"/>
+  <rect class="tldrbar" x="197" y="404" width="5" height="84" rx="2.5"/>
+  <text x="222" y="428" class="tldr">TL;DR: We're going with Red Hat AI - one login gets you every approved model through</text>
+  <text x="222" y="474" class="tldr">the Red Hat AI Gateway, and on-prem models are self-hosted on Red Hat AI Enterprise.</text>
+
+  <text x="210" y="556" class="body">Starting next month, every AI tool in Fed Aura Capital runs through the Red Hat</text>
+  <text x="210" y="602" class="body">AI Gateway. No more personal subscriptions to external chatbots or coding</text>
+  <text x="210" y="648" class="body">assistants - we cannot see them, we cannot control them, and we are paying for them twice.</text>
+
+  <text x="210" y="706" class="body">What you get: the models your division is allowed, one login, an API key that</text>
+  <text x="210" y="752" class="body">works for all of them, and a fair share of our capacity. IT will contact each</text>
+  <text x="210" y="798" class="body">division with its model list.</text>
+
+  <text x="210" y="856" class="body">How: the models run on Red Hat AI Enterprise, on our own hardware. On-prem models</text>
+  <text x="210" y="902" class="body">have room to run and data never leaves the bank; cloud models are budgeted.</text>
+
+  <text x="210" y="962" class="closer">If it isn't in the gateway, it isn't company AI.</text>
+</svg>

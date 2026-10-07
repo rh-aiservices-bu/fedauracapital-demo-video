@@ -1,0 +1,73 @@
+# Fed Aura Capital: cloud models as external models (external-models namespace)
+#
+# The three cloud display names (Claude Opus 5.1, Gemini 3 Pro, Terra) are NOT
+# in-cluster simulators: they are ExternalModels backed by one real upstream
+# (GLM 5.3 on rhai-tmm.dev - user decision 2026-09-29). The external-models
+# namespace makes the external side explicit in the model IDs and 403 bodies:
+# the MaaSModelRefs live under external-models, so IDs read
+# external-models/<name>.
+#
+# targetModel is the UPSTREAM's tenancy-prefixed model ID - the upstream
+# /v1/models lists publishers/prelude-maas/models/* and the bare slug 404s at
+# its root /v1/chat/completions. The plain ExternalModel name (modelName) is
+# what callers use on the LOCAL gateway's root /v1/chat/completions.
+#
+# The provider Secret is NOT in this file (never commit keys). setup-demo.sh
+# creates it imperatively from ignore/fedaura-cloud.env with the required
+# inference.llm-d.ai/ipp-managed=true label; without that label inference
+# fails with a 500 "credentials not found" error.
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalProvider
+metadata:
+  name: fedaura-cloud
+  namespace: external-models
+spec:
+  provider: openai
+  endpoint: maas.apps.ocp.cloud.rhai-tmm.dev
+  auth:
+    type: apikey
+    secretRef:
+      name: fedaura-cloud-key
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: claude-opus-5-1
+  namespace: external-models
+spec:
+  modelName: claude-opus-5-1
+  externalProviderRefs:
+    - ref:
+        name: fedaura-cloud
+      targetModel: publishers/prelude-maas/models/glm-53-flash
+      apiFormat: openai-chat
+      path: /v1/chat/completions
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: gemini-3-pro
+  namespace: external-models
+spec:
+  modelName: gemini-3-pro
+  externalProviderRefs:
+    - ref:
+        name: fedaura-cloud
+      targetModel: publishers/prelude-maas/models/glm-53-flash
+      apiFormat: openai-chat
+      path: /v1/chat/completions
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: terra-large-context
+  namespace: external-models
+spec:
+  modelName: terra-large-context
+  externalProviderRefs:
+    - ref:
+        name: fedaura-cloud
+      targetModel: publishers/prelude-maas/models/glm-53-flash
+      apiFormat: openai-chat
+      path: /v1/chat/completions

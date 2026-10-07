@@ -1,0 +1,260 @@
+# Fed Aura Capital: one subscription per division
+#
+# Caps are a property of cost, not of capability: on-prem models run on GPUs the
+# bank already bought (CAPEX), so their caps are generous; cloud models are
+# rented per token, so their caps are tight. IT gets roughly five times the
+# standard caps because it runs the platform and the pilots.
+#
+# Each division gets ONE subscription covering all of its models, and priority 30
+# so the division tier outranks the shipped simulator-free (10) and
+# simulator-premium (20) subscriptions, both targeting system:authenticated.
+# Users mint their own API keys; every key they hold carries the division tier.
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: fedaura-sales
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Sales Division"
+    openshift.io/description: "Public-facing: cloud general purpose (Claude Opus 5.1 250K/h, Terra 100K/h), on-prem general purpose (gpt-oss 120B 2M/h, Nemotron 30B 1M/h)"
+spec:
+  owner:
+    groups:
+      - name: fedaura-sales
+    users: []
+  modelRefs:
+    - name: claude-opus-5-1
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 250000
+          window: 1h
+        - limit: 10000000
+          window: 720h
+    - name: gpt-oss-120b
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 2000000
+          window: 1h
+        - limit: 1000000000
+          window: 720h
+    - name: nemotron-lightning
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 1000000
+          window: 1h
+        - limit: 500000000
+          window: 720h
+    - name: terra-large-context
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 100000
+          window: 1h
+        - limit: 20000000
+          window: 720h
+  priority: 30
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: fedaura-branch
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Branch Division"
+    openshift.io/description: "Public-facing: cloud large-context (Terra 100K/h)"
+spec:
+  owner:
+    groups:
+      - name: fedaura-branch
+    users: []
+  modelRefs:
+    - name: terra-large-context
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 100000
+          window: 1h
+        - limit: 20000000
+          window: 720h
+  priority: 30
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: fedaura-credit
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Credit / Loans Division"
+    openshift.io/description: "Sensitive: on-prem general purpose (gpt-oss 120B 2M/h, Nemotron 30B 1M/h)"
+spec:
+  owner:
+    groups:
+      - name: fedaura-credit
+    users: []
+  modelRefs:
+    - name: gpt-oss-120b
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 2000000
+          window: 1h
+        - limit: 1000000000
+          window: 720h
+    - name: nemotron-lightning
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 1000000
+          window: 1h
+        - limit: 500000000
+          window: 720h
+  priority: 30
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: fedaura-developers
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Developers"
+    openshift.io/description: "Technical: cloud general purpose (Claude Opus 5.1 250K/h) and on-prem code (Kimi K3 1M/h)"
+spec:
+  owner:
+    groups:
+      - name: fedaura-developers
+    users: []
+  modelRefs:
+    - name: kimi-k3
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 1000000
+          window: 1h
+        - limit: 500000000
+          window: 720h
+    - name: claude-opus-5-1
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 250000
+          window: 1h
+        - limit: 10000000
+          window: 720h
+  priority: 30
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: fedaura-it
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - IT Division"
+    openshift.io/description: "Runs the platform and the pilots - all six models at 5x standard hourly caps: gpt-oss 120B 10M/h, Kimi K3 5M/h, Nemotron 30B 5M/h, Claude Opus 5.1 1.25M/h, Gemini 3 Pro 250K/h, Terra 500K/h"
+spec:
+  owner:
+    groups:
+      - name: fedaura-it
+    users: []
+  modelRefs:
+    - name: gpt-oss-120b
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 10000000
+          window: 1h
+        - limit: 1000000000
+          window: 720h
+    - name: kimi-k3
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 5000000
+          window: 1h
+        - limit: 1000000000
+          window: 720h
+    - name: nemotron-lightning
+      namespace: self-hosted-models
+      billingRate:
+        perToken: "0.0000005"
+      tokenRateLimits:
+        - limit: 5000000
+          window: 1h
+        - limit: 1000000000
+          window: 720h
+    - name: claude-opus-5-1
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 1250000
+          window: 1h
+        - limit: 50000000
+          window: 720h
+    - name: gemini-3-pro
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 250000
+          window: 1h
+        - limit: 10000000
+          window: 720h
+    - name: terra-large-context
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 500000
+          window: 1h
+        - limit: 100000000
+          window: 720h
+  priority: 30
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: fedaura-marketing
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: "Fed Aura - Marketing Division"
+    openshift.io/description: "Public-facing: cloud general purpose (Claude Opus 5.1 250K/h, Gemini 3 Pro 50K/h)"
+spec:
+  owner:
+    groups:
+      - name: fedaura-marketing
+    users: []
+  modelRefs:
+    - name: claude-opus-5-1
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 250000
+          window: 1h
+        - limit: 10000000
+          window: 720h
+    - name: gemini-3-pro
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 50000
+          window: 1h
+        - limit: 2000000
+          window: 720h
+  priority: 30

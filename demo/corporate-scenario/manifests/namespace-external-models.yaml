@@ -1,0 +1,19 @@
+# Fed Aura Capital: the two namespaces the demo owns. self-hosted-models holds
+# the on-prem simulators (moved out of the shared llm namespace); external-models
+# holds the ExternalProvider + ExternalModels. Both need the gateway-access
+# label so their modelRefs are served by the gateway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-models
+  labels:
+    opendatahub.io/generated-namespace: "true"
+    maas.opendatahub.io/gateway-access: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: self-hosted-models
+  labels:
+    opendatahub.io/generated-namespace: "true"
+    maas.opendatahub.io/gateway-access: "true"

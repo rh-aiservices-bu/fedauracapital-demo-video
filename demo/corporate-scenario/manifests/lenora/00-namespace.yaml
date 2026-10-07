@@ -1,0 +1,34 @@
+# Lenora projects - Dinesh's (dinesh-from-developers) VS Code workbench for the
+# scene-5 right pane (corporate-scenario.adoc :73). Two namespaces, the dev/prod
+# split: lenora-dev holds the workbench (everything else in this directory
+# lands there); lenora-prod is created EMPTY on purpose - it shows up in the
+# RHOAI "Data Science Projects" list with no workbenches in it. Each namespace
+# IS a RHOAI project entry: the dashboard lists every namespace carrying
+# opendatahub.io/dashboard=true as a project.
+#
+# PSA is baseline (not restricted): mirrors redhat-ods-applications, where the
+# workbench images are developed and verified. The dashboard flag on the
+# namespace is what makes the project visible in the RHOAI dashboard.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lenora-dev
+  labels:
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/generated-namespace: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# Empty on purpose: lenora-prod is the production sibling project - visible in
+# the dashboard, nothing deployed in it (no workbench, no PVC). A view-only
+# RoleBinding (20-rolebinding.yaml) keeps it in the developers' project list
+# without granting change rights in production.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lenora-prod
+  labels:
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/generated-namespace: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest

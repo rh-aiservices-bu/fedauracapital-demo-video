@@ -1,0 +1,193 @@
+# Dinesh's workbench: a kubeflow.org/v1 Notebook CR - the object the RHOAI
+# dashboard creates behind the "Data science projects > Workbenches" UI on
+# RHOAI 3.5.1. There is NO workbench.opendatahub.io/v1alpha1 per-user CRD on
+# 3.5.1 (that group only carries the platform-level components config CRD);
+# notebooks.kubeflow.org/v1 Notebook is the per-user workbench kind.
+#
+# Shape pinned live on cluster-6rzz6 (2026-09-29, gate Notebook lenora-workbench):
+# - DO NOT set spec.template.spec.serviceAccountName - the notebook validation
+#   webhook (notebooks-validation.opendatahub.io) rejects anything but the
+#   operator-managed SA named after the notebook.
+# - The notebook-operator injects trusted-ca / runtime-images configmap mounts;
+#   it does NOT auto-create storage - the PVC below is mounted explicitly, the
+#   same way the dashboard does it.
+# - Image: registry.redhat.io/rhoai/odh-workbench-codeserver-datascience-cpu-py312-rhel9
+#   (the "Code Server" workbench IDE), pulled through the OpenShift internal
+#   registry mirror maintained by the cluster samples operator from the
+#   code-server-notebook:3.5 ImageStream (aligned to RHOAI 3.5.1) - no extra
+#   pull secret needed, registry.redhat.io auth comes from the cluster pull
+#   secret. UID 1001, WorkingDir /opt/app-root/src.
+#
+# Zoo Code (the "a VS Code workbench with the Zoo Code extension" line in
+# corporate-scenario.adoc :73) is NOT shipped in any Red Hat workbench image:
+# verified live, the image's installed extensions are only ms-python.python +
+# ms-toolsai.jupyter (code-server 1.112.0 stable). Zoo Code is a community Roo
+# Code fork distributed via the VS Code Marketplace and Open VSX. Open VSX
+# carries ZooCodeOrganization.zoo-code - stable 3.84.0 and pre-release
+# 3.85.100536, both requiring VS Code >= 1.100 - and returns 200 from inside
+# the running workbench pod (egress proven 2026-09-29). The seed Job below
+# pre-installs it at setup time by extension ID from Open VSX (code-server's
+# default gallery) - never vendored in this repo - with HOME pointed at the
+# PVC so it lands where the notebook's code-server looks for extensions
+# ($HOME=/opt/app-root/src there = /work here). GOTCHA (hit live 2026-09-29):
+# installing a raw .vsix with --extensions-dir from a Job produced an install
+# the UI's extension service did not recognize - the user had to remove it and
+# install from the Extensions view, which writes the -universal target-platform
+# dir. Install by ID instead: the CLI then uses the same extension service as
+# the UI. Extensions live on the PVC, so one install survives pod restarts;
+# only cleanup-demo.sh (PVC delete) loses it, and the next setup-demo.sh
+# re-installs.
+#
+# OpenCode v2 is pre-installed alongside Zoo Code by the same seed Job: the
+# opencode.ai installer (curl -fsSL https://opencode.ai/v2/install | bash) has
+# no --prefix flag - HOME redirection is the only destination lever, so with
+# HOME=/work the binary lands at /work/.opencode/bin (= the notebook's
+# /opt/app-root/src/.opencode/bin) and every installer write stays HOME-scoped.
+# No provider config is seeded for it - same fiction as the code-server
+# provider: the provider beat is on camera. OpenChamber (OpenCode's web UI) is
+# NOT deployed: it is a separate Node server binding localhost with no Route,
+# so it stays off camera - the on-camera surface is the terminal CLI.
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lenora-workbench
+  namespace: lenora-dev
+  labels:
+    app: lenora-workbench
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: kubeflow.org/v1
+kind: Notebook
+metadata:
+  name: lenora-workbench
+  namespace: lenora-dev
+  labels:
+    app: lenora-workbench
+    # The dashboard's own workbench-creation payload sets these labels/annotations
+    # (odh-dashboard frontend/src/api/k8s/notebooks.ts baseResource). Without them
+    # a directly-applied Notebook CR shows amber warning badges on the dashboard's
+    # Workbenches page - verified in the source:
+    # - notebooks.opendatahub.io/inject-auth: "true" -> without it the row shows
+    #   "Migration required" (isWorkbenchMigrated, concepts/notebooks/utils.ts).
+    # - notebooks.opendatahub.io/last-image-version-git-commit-selection must match
+    #   a tag's opendatahub.io/notebook-build-commit in the ImageStream, else the
+    #   image cell shows "Deprecated" (getImageStatus, useNotebookImageData.ts).
+    #   47efb6c = the code-server-notebook:3.5 tag's build commit.
+    # - opendatahub.io/hardware-profile-name/-namespace -> without them the row
+    #   shows "No hardware profile"; default-profile ships in redhat-ods-applications.
+    opendatahub.io/odh-managed: "true"
+    opendatahub.io/dashboard: "true"
+  annotations:
+    openshift.io/display-name: Lenora workbench
+    openshift.io/description: Dinesh's Lenora voice-assistant banking app (VS Code + Zoo Code + OpenCode)
+    notebooks.opendatahub.io/last-image-selection: code-server-notebook:3.5
+    notebooks.opendatahub.io/last-image-version-git-commit-selection: "47efb6c"
+    notebooks.opendatahub.io/inject-auth: "true"
+    opendatahub.io/hardware-profile-name: default-profile
+    opendatahub.io/hardware-profile-namespace: redhat-ods-applications
+    opendatahub.io/user: dinesh-from-developers
+    opendatahub.io/username: dinesh-from-developers
+spec:
+  template:
+    spec:
+      containers:
+        - name: lenora-workbench
+          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.5
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: "2"
+              memory: 6Gi
+          volumeMounts:
+            - name: lenora-workbench
+              mountPath: /opt/app-root/src
+      volumes:
+        - name: lenora-workbench
+          persistentVolumeClaim:
+            claimName: lenora-workbench
+---
+# Seeds the "work in progress" Lenora starter into the workbench PVC - only on
+# first creation (nothing to do when the marker file exists). The image is the
+# workbench image itself: UID 1001 matches the notebook's file ownership and
+# it has a shell (free cgr.dev images run as UID 65532 and minio-client:latest
+# has no shell - both unusable here). Nothing is built or executed; the files
+# just land on disk so the on-camera repo reads mid-development. Dinesh copies
+# the gateway URL + API key on camera - the seed reads GATEWAY_URL/GATEWAY_KEY
+# from the environment at runtime and configures nothing.
+#
+# Zoo Code is installed by ID from Open VSX (code-server's default gallery),
+# NOT from a raw .vsix: a raw-VSIX install with --extensions-dir from a Job
+# produced an install the UI's extension service did not recognize (hit live
+# 2026-09-29 - the user had to remove it and install from the Extensions view,
+# which writes the -universal target-platform dir). Install by ID so the CLI
+# uses the same extension service as the UI.
+# OpenCode v2 is installed by the same Job (opencode.ai installer, HOME at the
+# PVC); no provider config is seeded - the provider beat is on camera.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lenora-seed
+  namespace: lenora-dev
+  labels:
+    app: lenora-workbench
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: lenora-workbench
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.5
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              if [ -f /work/lenora/.seeded ] && \
+                 ls /work/.local/share/code-server/extensions 2>/dev/null | grep -qi '^zoocodeorganization\.zoo-code' && \
+                 [ -x /work/.opencode/bin/opencode ]; then
+                echo "lenora seed + Zoo Code extension + OpenCode CLI already present - skipping"
+                exit 0
+              fi
+              mkdir -p /work/lenora
+              cp /seed/README.md /seed/assistant.py /seed/requirements.txt /work/lenora/
+              # HOME at the PVC so the extension lands where the notebook's
+              # code-server looks for it ($HOME=/opt/app-root/src there = /work
+              # here). Install by ID - same extension service as the UI.
+              export HOME=/work
+              code-server --install-extension ZooCodeOrganization.zoo-code
+              # OpenCode v2 alongside Zoo Code - same HOME redirection (the
+              # installer has no --prefix; all writes are HOME-scoped), so the
+              # binary lands at /work/.opencode/bin = the notebook's
+              # /opt/app-root/src/.opencode/bin. Skip the ~204MB download when
+              # the binary already exists.
+              if [ ! -x /work/.opencode/bin/opencode ]; then
+                curl -fsSL https://opencode.ai/v2/install | bash
+              fi
+              touch /work/lenora/.seeded
+              echo "seeded /work/lenora + Zoo Code extension + OpenCode CLI"
+          volumeMounts:
+            - name: workbench-storage
+              mountPath: /work
+            - name: seed-files
+              mountPath: /seed
+              readOnly: true
+      volumes:
+        - name: workbench-storage
+          persistentVolumeClaim:
+            claimName: lenora-workbench
+        - name: seed-files
+          configMap:
+            name: lenora-seed

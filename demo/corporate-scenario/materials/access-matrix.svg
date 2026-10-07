@@ -1,0 +1,1083 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- M4 - Access matrix (division x model, hourly + monthly caps) + per-division headcounts/sensitivity (colors match org-chart.svg). Source of truth: [[the_access_matrix]] in content/modules/ROOT/pages/corporate-scenario.adoc — keep in sync. 1920x1080. -->
+
+<svg
+   width="1920"
+   height="1080"
+   viewBox="0 0 1920 1080"
+   version="1.1"
+   id="svg81"
+   sodipodi:docname="access-matrix.svg"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs81" />
+  <sodipodi:namedview
+     id="namedview81"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="1.0894682"
+     inkscape:cx="760.92169"
+     inkscape:cy="262.05445"
+     inkscape:window-width="1728"
+     inkscape:window-height="978"
+     inkscape:window-x="0"
+     inkscape:window-y="33"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg81" />
+  <style
+     id="style1">
+    .bg     { fill:#0A0F1C; }
+    .eyebrow{ font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:26px; font-weight:700; letter-spacing:4px; fill:#F04438; }
+    .title  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:72px; font-weight:700; fill:#E9EEF6; }
+    .sub    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:26px; fill:#8C99AF; }
+    .grp    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:22px; font-weight:700; letter-spacing:1px; }
+    .model  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:28px; font-weight:700; fill:#E9EEF6; }
+    .rowlbl { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:30px; font-weight:700; fill:#E9EEF6; }
+    .cap    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:30px; font-weight:700; }
+    .mon    { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:24px; font-weight:700; }
+    .nocap  { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:24px; fill:#37456B; }
+    .legend { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:24px; fill:#8C99AF; }
+    .meta   { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:20px; fill:#8C99AF; }
+    .sens   { font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:20px; font-weight:600; }
+  </style>
+  <!-- backdrop -->
+  <rect
+     class="bg"
+     width="1920"
+     height="1080"
+     id="rect1" />
+  <!-- header -->
+  <text
+     x="70"
+     y="70"
+     class="eyebrow"
+     id="text1">FED AURA CAPITAL</text>
+  <text
+     x="70"
+     y="148"
+     class="title"
+     id="text2">The access matrix</text>
+  <!-- column groups -->
+  <text
+     x="751"
+     y="232"
+     text-anchor="middle"
+     class="grp"
+     fill="#F2A93B"
+     id="text4">ON-PREM — COMPANY GPUS (CAPEX)</text>
+  <line
+     x1="390"
+     y1="244"
+     x2="1112"
+     y2="244"
+     stroke="#F2A93B"
+     stroke-width="2"
+     stroke-opacity="0.45"
+     id="line4" />
+  <text
+     x="1489"
+     y="232"
+     text-anchor="middle"
+     class="grp"
+     fill="#4EA8DE"
+     id="text5">CLOUD — RENTED, PAY-PER-USE</text>
+  <line
+     x1="1128"
+     y1="244"
+     x2="1850"
+     y2="244"
+     stroke="#4EA8DE"
+     stroke-width="2"
+     stroke-opacity="0.45"
+     id="line5" />
+  <!-- column headers -->
+  <text
+     x="505"
+     y="292"
+     text-anchor="middle"
+     class="model"
+     id="text6">gpt-oss 120B</text>
+  <text
+     x="751"
+     y="292"
+     text-anchor="middle"
+     class="model"
+     id="text7">Kimi K3</text>
+  <text
+     x="997"
+     y="292"
+     text-anchor="middle"
+     class="model"
+     id="text8">Nemotron 30B</text>
+  <text
+     x="1243"
+     y="292"
+     text-anchor="middle"
+     class="model"
+     id="text9">Claude Opus 5.1</text>
+  <text
+     x="1489"
+     y="292"
+     text-anchor="middle"
+     class="model"
+     id="text10">Gemini 3 Pro</text>
+  <text
+     x="1735"
+     y="292"
+     text-anchor="middle"
+     class="model"
+     id="text11">Terra</text>
+  <!-- Sales -->
+  <text
+     x="356"
+     y="357"
+     text-anchor="end"
+     class="rowlbl"
+     id="text12">Sales</text>
+  <text
+     x="356"
+     y="391"
+     text-anchor="end"
+     id="text82"><tspan
+       class="meta">30,000 emp. · </tspan><tspan
+       class="sens"
+       fill="#F2A93B">public-facing</tspan></text>
+  <rect
+     x="390"
+     y="316"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect12" />
+  <text
+     x="505"
+     y="354"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text13">2M tok/h</text>
+  <text
+     x="505"
+     y="386"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text14">1B tok/mo</text>
+  <rect
+     x="636"
+     y="316"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect14" />
+  <text
+     x="751"
+     y="369"
+     text-anchor="middle"
+     class="nocap"
+     id="text15">—</text>
+  <rect
+     x="882"
+     y="316"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect15" />
+  <text
+     x="997"
+     y="354"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text16">1M tok/h</text>
+  <text
+     x="997"
+     y="386"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text17">500M tok/mo</text>
+  <rect
+     x="1128"
+     y="316"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect17" />
+  <text
+     x="1243"
+     y="354"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text18">250K tok/h</text>
+  <text
+     x="1243"
+     y="386"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text19">10M tok/mo</text>
+  <rect
+     x="1374"
+     y="316"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect19" />
+  <text
+     x="1489"
+     y="369"
+     text-anchor="middle"
+     class="nocap"
+     id="text20">—</text>
+  <rect
+     x="1620"
+     y="316"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect20" />
+  <text
+     x="1735"
+     y="354"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text21">100K tok/h</text>
+  <text
+     x="1735"
+     y="386"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text22">20M tok/mo</text>
+  <!-- Local Branches -->
+  <text
+     x="356"
+     y="457"
+     text-anchor="end"
+     class="rowlbl"
+     id="text23">Local Branches</text>
+  <text
+     x="356"
+     y="491"
+     text-anchor="end"
+     id="text83"><tspan
+       class="meta">20,000 emp. · </tspan><tspan
+       class="sens"
+       fill="#F2A93B">public-facing</tspan></text>
+  <rect
+     x="390"
+     y="416"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect23" />
+  <text
+     x="505"
+     y="469"
+     text-anchor="middle"
+     class="nocap"
+     id="text24">—</text>
+  <rect
+     x="636"
+     y="416"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect24" />
+  <text
+     x="751"
+     y="469"
+     text-anchor="middle"
+     class="nocap"
+     id="text25">—</text>
+  <rect
+     x="882"
+     y="416"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect25" />
+  <text
+     x="997"
+     y="469"
+     text-anchor="middle"
+     class="nocap"
+     id="text26">—</text>
+  <rect
+     x="1128"
+     y="416"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect26" />
+  <text
+     x="1243"
+     y="469"
+     text-anchor="middle"
+     class="nocap"
+     id="text27">—</text>
+  <rect
+     x="1374"
+     y="416"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect27" />
+  <text
+     x="1489"
+     y="469"
+     text-anchor="middle"
+     class="nocap"
+     id="text28">—</text>
+  <rect
+     x="1620"
+     y="416"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect28" />
+  <text
+     x="1735"
+     y="454"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text29">100K tok/h</text>
+  <text
+     x="1735"
+     y="486"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text30">20M tok/mo</text>
+  <!-- Credit / Loans -->
+  <text
+     x="356"
+     y="557"
+     text-anchor="end"
+     class="rowlbl"
+     id="text31">Credit / Loans</text>
+  <text
+     x="356"
+     y="591"
+     text-anchor="end"
+     id="text84"><tspan
+       class="meta">10,000 emp. · </tspan><tspan
+       class="sens"
+       fill="#F04438">sensitive</tspan></text>
+  <rect
+     x="390"
+     y="516"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect31" />
+  <text
+     x="505"
+     y="554"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text32">2M tok/h</text>
+  <text
+     x="505"
+     y="586"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text33">1B tok/mo</text>
+  <rect
+     x="636"
+     y="516"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect33" />
+  <text
+     x="751"
+     y="569"
+     text-anchor="middle"
+     class="nocap"
+     id="text34">—</text>
+  <rect
+     x="882"
+     y="516"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect34" />
+  <text
+     x="997"
+     y="554"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text35">1M tok/h</text>
+  <text
+     x="997"
+     y="586"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text36">500M tok/mo</text>
+  <rect
+     x="1128"
+     y="516"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect36" />
+  <text
+     x="1243"
+     y="569"
+     text-anchor="middle"
+     class="nocap"
+     id="text37">—</text>
+  <rect
+     x="1374"
+     y="516"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect37" />
+  <text
+     x="1489"
+     y="569"
+     text-anchor="middle"
+     class="nocap"
+     id="text38">—</text>
+  <rect
+     x="1620"
+     y="516"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect38" />
+  <text
+     x="1735"
+     y="569"
+     text-anchor="middle"
+     class="nocap"
+     id="text39">—</text>
+  <!-- Developers -->
+  <text
+     x="356"
+     y="657"
+     text-anchor="end"
+     class="rowlbl"
+     id="text40">Developers</text>
+  <text
+     x="356"
+     y="691"
+     text-anchor="end"
+     id="text85"><tspan
+       class="meta">8,000 emp. · </tspan><tspan
+       class="sens"
+       fill="#57C39A">technical</tspan></text>
+  <rect
+     x="390"
+     y="616"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect40" />
+  <text
+     x="505"
+     y="669"
+     text-anchor="middle"
+     class="nocap"
+     id="text41">—</text>
+  <rect
+     x="636"
+     y="616"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect41" />
+  <text
+     x="751"
+     y="654"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text42">1M tok/h</text>
+  <text
+     x="751"
+     y="686"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text43">500M tok/mo</text>
+  <rect
+     x="882"
+     y="616"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect43" />
+  <text
+     x="997"
+     y="669"
+     text-anchor="middle"
+     class="nocap"
+     id="text44">—</text>
+  <rect
+     x="1128"
+     y="616"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect44" />
+  <text
+     x="1243"
+     y="654"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text45">250K tok/h</text>
+  <text
+     x="1243"
+     y="686"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text46">10M tok/mo</text>
+  <rect
+     x="1374"
+     y="616"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect46" />
+  <text
+     x="1489"
+     y="669"
+     text-anchor="middle"
+     class="nocap"
+     id="text47">—</text>
+  <rect
+     x="1620"
+     y="616"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect47" />
+  <text
+     x="1735"
+     y="669"
+     text-anchor="middle"
+     class="nocap"
+     id="text48">—</text>
+  <!-- IT -->
+  <text
+     x="356"
+     y="757"
+     text-anchor="end"
+     class="rowlbl"
+     id="text49">IT</text>
+  <text
+     x="356"
+     y="791"
+     text-anchor="end"
+     id="text86"><tspan
+       class="meta">5,000 emp. · </tspan><tspan
+       class="sens"
+       fill="#57C39A">technical</tspan></text>
+  <rect
+     x="390"
+     y="716"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect49" />
+  <text
+     x="505"
+     y="754"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text50">10M tok/h</text>
+  <text
+     x="505"
+     y="786"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text51">1B tok/mo</text>
+  <rect
+     x="636"
+     y="716"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect51" />
+  <text
+     x="751"
+     y="754"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text52">5M tok/h</text>
+  <text
+     x="751"
+     y="786"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text53">1B tok/mo</text>
+  <rect
+     x="882"
+     y="716"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#251B0C"
+     stroke="#B8842F"
+     stroke-width="1.5"
+     id="rect53" />
+  <text
+     x="997"
+     y="754"
+     text-anchor="middle"
+     class="cap"
+     fill="#FFC96B"
+     id="text54">5M tok/h</text>
+  <text
+     x="997"
+     y="786"
+     text-anchor="middle"
+     class="mon"
+     fill="#FFC96B"
+     fill-opacity="0.8"
+     id="text55">1B tok/mo</text>
+  <rect
+     x="1128"
+     y="716"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect55" />
+  <text
+     x="1243"
+     y="754"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text56">1.25M tok/h</text>
+  <text
+     x="1243"
+     y="786"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text57">50M tok/mo</text>
+  <rect
+     x="1374"
+     y="716"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect57" />
+  <text
+     x="1489"
+     y="754"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text58">250K tok/h</text>
+  <text
+     x="1489"
+     y="786"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text59">10M tok/mo</text>
+  <rect
+     x="1620"
+     y="716"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect59" />
+  <text
+     x="1735"
+     y="754"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text60">500K tok/h</text>
+  <text
+     x="1735"
+     y="786"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text61">100M tok/mo</text>
+  <!-- Risk (no subscription: everything hidden) -->
+  <text
+     x="356"
+     y="857"
+     text-anchor="end"
+     class="rowlbl"
+     id="text62">Risk</text>
+  <text
+     x="356"
+     y="891"
+     text-anchor="end"
+     id="text87"><tspan
+       class="meta">4,000 emp. · </tspan><tspan
+       class="sens"
+       fill="#F04438">sensitive</tspan></text>
+  <rect
+     x="390"
+     y="816"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect62" />
+  <text
+     x="505"
+     y="869"
+     text-anchor="middle"
+     class="nocap"
+     id="text63">—</text>
+  <rect
+     x="636"
+     y="816"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect63" />
+  <text
+     x="751"
+     y="869"
+     text-anchor="middle"
+     class="nocap"
+     id="text64">—</text>
+  <rect
+     x="882"
+     y="816"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect64" />
+  <text
+     x="997"
+     y="869"
+     text-anchor="middle"
+     class="nocap"
+     id="text65">—</text>
+  <rect
+     x="1128"
+     y="816"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect65" />
+  <text
+     x="1243"
+     y="869"
+     text-anchor="middle"
+     class="nocap"
+     id="text66">—</text>
+  <rect
+     x="1374"
+     y="816"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect66" />
+  <text
+     x="1489"
+     y="869"
+     text-anchor="middle"
+     class="nocap"
+     id="text67">—</text>
+  <rect
+     x="1620"
+     y="816"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect67" />
+  <text
+     x="1735"
+     y="869"
+     text-anchor="middle"
+     class="nocap"
+     id="text68">—</text>
+  <!-- Marketing -->
+  <text
+     x="356"
+     y="957"
+     text-anchor="end"
+     class="rowlbl"
+     id="text69">Marketing</text>
+  <text
+     x="356"
+     y="991"
+     text-anchor="end"
+     id="text88"><tspan
+       class="meta">3,000 emp. · </tspan><tspan
+       class="sens"
+       fill="#F2A93B">public-facing</tspan></text>
+  <rect
+     x="390"
+     y="916"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect69" />
+  <text
+     x="505"
+     y="969"
+     text-anchor="middle"
+     class="nocap"
+     id="text70">—</text>
+  <rect
+     x="636"
+     y="916"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect70" />
+  <text
+     x="751"
+     y="969"
+     text-anchor="middle"
+     class="nocap"
+     id="text71">—</text>
+  <rect
+     x="882"
+     y="916"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect71" />
+  <text
+     x="997"
+     y="969"
+     text-anchor="middle"
+     class="nocap"
+     id="text72">—</text>
+  <rect
+     x="1128"
+     y="916"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect72" />
+  <text
+     x="1243"
+     y="954"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text73">250K tok/h</text>
+  <text
+     x="1243"
+     y="986"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text74">10M tok/mo</text>
+  <rect
+     x="1374"
+     y="916"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     stroke-width="1.5"
+     id="rect74" />
+  <text
+     x="1489"
+     y="954"
+     text-anchor="middle"
+     class="cap"
+     fill="#7CC4EE"
+     id="text75">50K tok/h</text>
+  <text
+     x="1489"
+     y="986"
+     text-anchor="middle"
+     class="mon"
+     fill="#7CC4EE"
+     fill-opacity="0.8"
+     id="text76">2M tok/mo</text>
+  <rect
+     x="1620"
+     y="916"
+     width="230"
+     height="90"
+     rx="12"
+     fill="#0F1626"
+     stroke="#1B2540"
+     id="rect76" />
+  <text
+     x="1735"
+     y="969"
+     text-anchor="middle"
+     class="nocap"
+     id="text77">—</text>
+  <!-- legend -->
+  <rect
+     x="70"
+     y="1026"
+     width="28"
+     height="16"
+     rx="4"
+     fill="#251B0C"
+     stroke="#B8842F"
+     id="rect77" />
+  <text
+     x="108"
+     y="1040"
+     class="legend"
+     id="text78">on-prem cap — generous (CAPEX)</text>
+  <rect
+     x="592"
+     y="1026"
+     width="28"
+     height="16"
+     rx="4"
+     fill="#0F2233"
+     stroke="#2F6E9E"
+     id="rect78" />
+  <text
+     x="630"
+     y="1040"
+     class="legend"
+     id="text79">cloud cap — tight (pay-per-use)</text>
+  <text
+     x="1082"
+     y="1040"
+     class="legend"
+     id="text80">—  no access · hidden from the model list</text>
+  <text
+     x="1634"
+     y="1040"
+     class="legend"
+     id="text81">IT — 5× hourly caps</text>
+</svg>
