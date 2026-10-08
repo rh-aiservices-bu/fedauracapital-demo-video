@@ -12,7 +12,7 @@
  *   ./screenshot.sh --list              # print the screen registry
  *
  * Env:
- *   FEDAURA_HOST            console host (default rh-ai.apps.cluster-z4rgm.dyn.redhatworkshops.io)
+ *   FEDAURA_HOST            console host (default rh-ai.apps.cluster-6bsfv.dyn.redhatworkshops.io)
  *   FEDAURA_SHOT_OUT        output dir relative to this dir (default screenshots)
  *   FEDAURA_DEMO_PASSWORD   demo users' password (default: DEMO_PASSWORD in ignore/fedaura-demo.env)
  *   FEDAURA_ADMIN_PASSWORD  cluster admin password (default: parsed from ../../.creds)

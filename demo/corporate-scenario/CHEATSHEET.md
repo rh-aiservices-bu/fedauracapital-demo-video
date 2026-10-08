@@ -1,17 +1,17 @@
 # Fed Aura Capital demo — shoot cheatsheet
 
-One-page reference for the video shoot on cluster-z4rgm. URLs verified live
-2026-10-05. Users from `setup-demo.sh`; ALL users share one password.
+One-page reference for the video shoot on cluster-6bsfv. URLs verified live
+2026-10-08. Users from `setup-demo.sh`; ALL users share one password.
 
 ## URLs
 
-Pages to open in a browser (verified 2026-10-05):
+Pages to open in a browser (verified 2026-10-08):
 
 | Page | URL | Expected |
 |------|-----|----------|
-| RHOAI dashboard | https://rh-ai.apps.cluster-z4rgm.dyn.redhatworkshops.io | Canonical host — 302 → OpenShift login. The legacy `rhods-dashboard-redhat-ods-applications.apps...` URL 301-redirects here; both land on the same login. |
-| Dinesh's workbench | https://rh-ai.apps.cluster-z4rgm.dyn.redhatworkshops.io/notebook/lenora-dev/lenora-workbench | 302 → OpenShift login (the dashboard's own OAuth flow) → code-server after login. |
-| Usage route (Loki API, not a UI) | https://usage-redhat-ods-monitoring.apps.cluster-z4rgm.dyn.redhatworkshops.io | The LokiStack gateway: `fake-consumption.sh` writes records here, the root answers the API path list. NOT a dashboard page — the Perses dashboards (operator + the Fed Aura `apply-usage-dashboards.sh` ones) render in the RHOAI console under *Observe & monitor > Dashboard*. Cloud spend reads `claude-opus-5-1` — the upstream `glm-53-flash` name is relabeled off. The Fed Aura dashboard CR names end in `-admin`, so non-admin users (no cluster-monitoring-view) never see the tabs — the console filters by name suffix, not RBAC. |
+| RHOAI dashboard | https://rh-ai.apps.cluster-6bsfv.dyn.redhatworkshops.io | Canonical host — 302 → OpenShift login. The legacy `rhods-dashboard-redhat-ods-applications.apps...` URL 301-redirects here; both land on the same login. |
+| Dinesh's workbench | https://rh-ai.apps.cluster-6bsfv.dyn.redhatworkshops.io/notebook/lenora-dev/lenora-workbench | 302 → OpenShift login (the dashboard's own OAuth flow) → code-server after login. |
+| Usage route (Loki API, not a UI) | https://usage-redhat-ods-monitoring.apps.cluster-6bsfv.dyn.redhatworkshops.io | The LokiStack gateway: `fake-consumption.sh` writes records here, the root answers the API path list. NOT a dashboard page — the Perses dashboards (operator + the Fed Aura `apply-usage-dashboards.sh` ones) render in the RHOAI console under *Observe & monitor > Dashboard*. Cloud spend reads `claude-opus-5-1` — the upstream `glm-53-flash` name is relabeled off. The Fed Aura dashboard CR names end in `-admin`, so non-admin users (no cluster-monitoring-view) never see the tabs — the console filters by name suffix, not RBAC. |
 
 API endpoints — paste or curl, NOT browser pages. Clicking them reads as
 "broken" but is expected: each answers with an auth error until a key is
@@ -19,9 +19,9 @@ attached.
 
 | Endpoint | URL | Without a key |
 |----------|-----|---------------|
-| MaaS gateway (API base) | https://maas.apps.cluster-z4rgm.dyn.redhatworkshops.io | 404 on the bare root — normal for an API base |
+| MaaS gateway (API base) | https://maas.apps.cluster-6bsfv.dyn.redhatworkshops.io | 404 on the bare root — normal for an API base |
 | Model list (per user) | `GET /maas-api/v1/models` + the user's API key | 401 |
-| Scene-5 provider base URL | https://maas.apps.cluster-z4rgm.dyn.redhatworkshops.io/v1 | paste into the IDE provider; don't click |
+| Scene-5 provider base URL | https://maas.apps.cluster-6bsfv.dyn.redhatworkshops.io/v1 | paste into the IDE provider; don't click |
 | On-prem model call | `POST /self-hosted-models/<name>/v1/chat/completions` + key (`gpt-oss-120b`, `kimi-k3`, `nemotron-lightning`) | 401 |
 | Cloud model call | `POST /v1/chat/completions` + key with the plain name (`claude-opus-5-1`, `gemini-3-pro`, `terra-large-context`) | 401 |
 
