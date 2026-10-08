@@ -11,8 +11,8 @@ full step-by-step guide is [demo/corporate-scenario/corporate-scenario.md](demo/
 | Path | What |
 |---|---|
 | [demo/corporate-scenario/](demo/corporate-scenario/) | The demo: setup/run/verify scripts, demo manifests, Perses dashboards, video assets ([materials/](demo/corporate-scenario/materials/)), [README](demo/corporate-scenario/README.md) + [CHEATSHEET](demo/corporate-scenario/CHEATSHEET.md), screenshots (gitignored) |
-| [scripts/setup-maas.sh](scripts/setup-maas.sh) | Base MaaS cluster setup, phases 0-9 |
-| [manifests/](manifests/) | Manifests applied by `setup-maas.sh` |
+| [scripts/setup-maas.sh](scripts/setup-maas.sh) | Symlink → `maas-guide/scripts/setup-maas.sh` (pinned submodule commit) — base MaaS cluster setup, phases 0-9 |
+| [manifests/](manifests/) | Symlink → `maas-guide/manifests` — manifests applied by `setup-maas.sh` |
 | [maas-guide/](maas-guide/) | git submodule: upstream [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide) @ `main` — reference only, never modified |
 | `ignore/`, `.creds` | gitignored local secrets + playwright deps (below) |
 
