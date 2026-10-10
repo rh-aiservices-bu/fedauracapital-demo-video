@@ -108,7 +108,7 @@ cd demo/corporate-scenario
 ./verify-fa-cap.sh       # prove the whole 7x6 matrix holds
 ./relabel-usage-dashboard.sh  # keep glm-53-flash off the usage dashboards (idempotent)
 ./fake-consumption.sh    # backfill the usage scoreboard (scene 6 dashboard)
-                         # ORG_SCALE=1 DAYS=6 ./fake-consumption.sh  # org scale: 76k users (emp- ids, 12 demo users merged), 6-day trend, ~536K records
+                         # ORG_SCALE=1 DAYS=6 ./fake-consumption.sh  # org scale: 76k users (emp- ids, 8 demo users merged (76,008)), 6-day trend, ~536K records
                          #   PREREQ: the LokiStack CR sets maxQuerySeries 100000 (default 500 400s every per-user panel at org scale)
                          #   and MinIO's PVC is 30Gi (~2M inodes — 536K chunk objects exhausted the 10Gi volume's 655K inodes).
                          #   After pushing: POST /flush on the ingester (see the script's GOTCHA) — the scoreboard is stale until chunks upload.
@@ -176,9 +176,9 @@ Screen list (in shoot order; see `--list` for the live registry):
    (76,000 active users, ~2.3B tokens, ~693K requests/h); avg tokens/request
    and avg cost/request stay honest (their ratio forms are never wrapped).
    `screenshots/` holds the
-   fresh 15-shot set (re-captured 2026-10-06, 1h range, data-bearing);
-   `org-scale-2026-10-06/` keeps the 7d empty-panel constraint record
-   (7d-*-empty-panels.png). The 2026-10-05 `01-dinesh-view-no-fedaura-tabs`
+   fresh 16-shot set (re-captured 2026-10-07, 1h range, data-bearing);
+   `02b-cost-dashboard-by-user.png` sits outside the screenshots.mjs shot
+   registry. The 2026-10-05 `01-dinesh-view-no-fedaura-tabs`
    and `04-division-dashboard-cost-by-division` evidence PNGs are deleted —
    superseded by `02-cost-dashboard-estimated-cost` (per-division spend).
 `apply-usage-dashboards.sh` also creates `usage-logs-all-secret` — the maas-controller

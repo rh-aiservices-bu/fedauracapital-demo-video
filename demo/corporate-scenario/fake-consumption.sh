@@ -32,7 +32,7 @@
 # last ~1h of RECORD timestamps - the backfill's timestamps span the whole
 # HOURS window, so verify with a window >= HOURS (e.g. [161h]).
 #
-# ORG_SCALE mode (ORG_SCALE=1): org-wide backfill instead of the 12 demo
+# ORG_SCALE mode (ORG_SCALE=1): org-wide backfill instead of the 8 demo
 # users. Generates the whole ndjson with one python3 run - a per-record jq
 # call would take hours at ~600K records - then pushes it in parallel
 # batches of 1000 (4 background workers).
@@ -45,7 +45,7 @@
 # Branches 20000, Credit/Loans 10000, Developers 8000, IT 5000, Marketing
 # 3000 (76000 accessible users). Risk is excluded entirely - it has no
 # subscription, so 0 active users there is BY DESIGN. user_ids are employee
-# IDs, emp-%06d-from-<division>, with the 12 demo users merged into their
+# IDs, emp-%06d-from-<division>, with the 8 demo users merged into their
 # division's pools - their existing records merge, no pollution.
 #
 # Shaping: base volume 1-2 records/user/day, multiplied by a growth curve
@@ -273,7 +273,7 @@ MODELS = {
 
 OFF_HOURS = [h for h in range(24) if not 9 <= h <= 18]
 
-# merge the 12 demo users into their division's pools - their existing
+# merge the demo users (USERS, default 8) into their division's pools - their
 # records merge, no pollution
 demo_by_div = {}
 for u in demo_users:

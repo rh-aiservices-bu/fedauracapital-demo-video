@@ -78,7 +78,7 @@
 # 76k-user backfill is what 504'd the console BFF and starved minio/querier
 # in the 2026-10-06 org-scale experiment.) The usage caps are PER-USER, so
 # division panels reading as the sum of all users in a division is expected
-# and stays coherent: 136K x 8k = 1.3B tokens/h / 8,000 users = 162K
+# and stays coherent: 136K x 9500 = 1.3B tokens/h / 8,000 users = 162K
 # tokens/user/h, well under the 1.25M/h per-model caps - no CR changes.
 # avgTokensPerRequest and avgCostPerRequest are never wrapped (both operands
 # scale; the raw formula already equals the ratio of the scaled stats). Baked into temp

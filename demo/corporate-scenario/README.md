@@ -117,9 +117,8 @@ cd ../.. && ./scripts/setup-maas.sh --from-phase 7 --with-observability && cd de
 # 6. Fill the scoreboard and add the Fed Aura dashboards: relabel the upstream
 #    model name off the usage dashboards (cloud calls log as glm-53-flash),
 #    backfill synthetic consumption into the usage LokiStack, then apply the
-#    two Fed Aura Perses dashboards - "Usage by division" (token burn, model
-#    mix, per-division table) and "Usage by user" (per-user burn, model mix,
-#    per-user table). They render in the RHOAI console under
+#    three Fed Aura usage dashboards (division + user + cost - the
+#    fedaura-usage-{division,user,cost}.yaml CRs). They render in the RHOAI console under
 #    Observe & monitor > Dashboard. HOURS/DENSITY/USERS knobs on the backfill.
 ./relabel-usage-dashboard.sh
 ./fake-consumption.sh
@@ -377,9 +376,9 @@ response_code/response_type) straight through the usage route's Loki push API
 to warm. Every token count is a stream label, so each record is its own Loki
 stream; records are batched 200 per push call.
 
-Knobs: `HOURS` (backfill window, default 24 - Loki rejects records older than
+Knobs: `HOURS` (backfill window, default 1 - Loki rejects records older than
 ~7 days, so keep it under 160), `DENSITY` (max records per user-model-hour,
-default 3), `USERS` (default: all 14 demo users). The script ends with the
+default 3), `USERS` (default: 8 demo users - Risk pair + spares excluded). The script ends with the
 same `sum_over_time` query the dashboard runs, printing the scoreboard Perses
 will render.
 
@@ -414,13 +413,20 @@ Two caveats:
 ```
 demo/corporate-scenario/
   README.md              # this file
+  CHEATSHEET.md          # shoot-day cheatsheet (scripts, shots, console URLs)
+  corporate-scenario.md  # the story - scenes, talk track, materials spec
+  BACKLOG.md             # open items + dated Done records
   setup-demo.sh          # create users, groups, IdP, models, MaaS CRDs
   run-demo.sh            # video beats CLI - model lists, admin view, IDE config
   fake-consumption.sh   # backfill synthetic consumption into the usage LokiStack
   relabel-usage-dashboard.sh  # keep the upstream model name off the usage dashboards
+  apply-usage-dashboards.sh  # apply the three Fed Aura usage dashboards + usage-logs-all secret
   warmup-cloud-quota.sh  # burn a cloud model's hourly quota for a real 429
   verify-fa-cap.sh       # automated verification (63 tests)
   cleanup-demo.sh        # tear down all demo resources
+  gateway-wasm-watchdog.sh  # diagnose/restart the gateway on the wasm-shim failure signature
+  screenshot.sh           # console screenshot runner (drives screenshots.mjs)
+  screenshots.mjs         # shot registry + Playwright console captures
   manifests/
     namespace-external-models.yaml  # self-hosted-models + external-models namespaces
     models-onprem.yaml       # gpt-oss-120b, kimi-k3, nemotron-lightning (self-hosted-models)
@@ -428,6 +434,12 @@ demo/corporate-scenario/
     maas-models.yaml         # 6 MaaSModelRefs with display names
     auth-policies.yaml       # one MaaSAuthPolicy per division
     subscriptions.yaml       # one MaaSSubscription per division, hourly + monthly caps
+    lenora/                  # dev/prod split - workbench project + empty prod sibling
+      00-namespace.yaml      # lenora-dev + lenora-prod namespaces
+      10-workbench.yaml      # Notebook CR + PVC
+      20-rolebinding.yaml    # dev edit / prod view-only RoleBindings
+      30-seed.yaml           # starter-seed Job (Zoo Code + OpenCode)
+  dashboards/            # the three Fed Aura Perses dashboards (division + user + cost)
   materials/             # video assets M1-M5 (email, architecture, org chart, access matrix, cut card)
   screenshots/           # captured after setup on a live cluster
 ```

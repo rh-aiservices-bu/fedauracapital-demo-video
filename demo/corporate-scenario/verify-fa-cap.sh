@@ -178,7 +178,7 @@ echo "=== 2. Rate limiting (1 test) ==="
 LIMITED=0
 if [ "${SKIP_RATE_LIMIT:-0}" = "1" ]; then
   echo "  SKIP  SKIP_RATE_LIMIT=1"
-  SKIP=$((SKIP+2))
+  SKIP=$((SKIP+1))
 else
   KEY_M1=$(login_and_key "don-from-marketing" "don-ratelimit")
   if [ -n "$KEY_M1" ] && [ "$KEY_M1" != "LOGIN_FAILED" ]; then

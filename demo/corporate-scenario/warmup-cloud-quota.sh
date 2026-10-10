@@ -156,10 +156,11 @@ fallback_for() {
   local allowed
   case "$USER_NAME" in
     gilfoyle-from-it)        allowed="gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1 gemini-3-pro terra-large-context" ;;
-    richard-from-developers) allowed="gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1" ;;
+    richard-from-developers) allowed="kimi-k3 claude-opus-5-1" ;;
     dwight-from-sales)       allowed="claude-opus-5-1 gpt-oss-120b nemotron-lightning terra-large-context" ;;
-    andy-from-branch|lane-from-credit) allowed="gpt-oss-120b nemotron-lightning" ;;
-    don-from-marketing)      allowed="claude-opus-5-1 gemini-3-pro gpt-oss-120b nemotron-lightning" ;;
+    andy-from-branch)        allowed="" ;;
+    lane-from-credit)        allowed="gpt-oss-120b nemotron-lightning" ;;
+    don-from-marketing)      allowed="claude-opus-5-1 gemini-3-pro" ;;
     *)           allowed="" ;;
   esac
   for m in $allowed; do [ "$m" != "$MODEL" ] && { echo "$m"; return; }; done

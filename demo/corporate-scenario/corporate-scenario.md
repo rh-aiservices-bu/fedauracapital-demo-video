@@ -8,7 +8,7 @@ The story: Fed Aura Capital, a bank with 80,000 employees, decides to kill shado
 
 This document is ordered from lowest complexity to highest. First the video, then the words over the video, then the artwork, then the demo environment that makes it all true.
 
-> **TIP:** All file paths and `oc apply` commands in this guide are relative to the [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide) repository root. Make sure you have cloned it and are working from its root directory (see [Getting Started](../../maas-guide/content/modules/ROOT/pages/index.adoc)).
+> **TIP:** All file paths and `oc apply` commands in this guide are relative to the `fedauracapital-demo-video` repository root (`demo/corporate-scenario/`). The [rhoai-maas-guide](https://github.com/rh-aiservices-bu/rhoai-maas-guide) submodule is referenced via `../../maas-guide/` links (see [Getting Started](../../maas-guide/content/modules/ROOT/pages/index.adoc)) - initialize it once with `git submodule update --init`.
 
 ## The video
 
@@ -141,7 +141,7 @@ Total dialogue budget: ~5 minutes, ~700 spoken words. Lines below are cues, not 
 
 ## Materials
 
-Five assets go into the video. Each is a hand-editable SVG under `demo/corporate-scenario/materials/` plus this content spec. Render to PNG at 1920x1080 for the edit. `content/modules/ROOT/assets/images/` holds only symlinks to those SVGs - the `materials/` files are the single source of truth, so edit only there.
+Five assets go into the video. Each is a hand-editable SVG under `demo/corporate-scenario/materials/` plus this content spec. Render to PNG at 1920x1080 for the edit.
 
 - M1 - CIO email: `cio-email.svg`
 - M2 - Architecture diagram: `architecture.svg`
