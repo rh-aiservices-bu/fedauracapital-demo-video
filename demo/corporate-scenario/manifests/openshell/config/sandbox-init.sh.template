@@ -1,0 +1,40 @@
+#!/bin/sh
+# Fed Aura Capital - sandbox login environment.
+#
+# Uploaded to /sandbox/.sandbox-init.sh and sourced from both /sandbox/.bashrc
+# and /sandbox/.profile, so `openshell sandbox exec --tty -- bash -l` lands in
+# a shell where `opencode` just works and nothing has to be exported by hand on
+# camera.
+#
+# __MAAS_BASE_URL__ and __MAAS_API_KEY__ are substituted by
+# setup-openshell.sh. The key is a MaaS API key minted for
+# dinesh-from-developers with a 720h TTL - it is NOT a cloud provider key, and
+# it is governed: MaaSSubscription caps and per-division entitlements apply to
+# it exactly as they do to a human caller, so an agent that runs away cannot
+# outspend its division's quota.
+#
+# NOTE this file is the plain-env path. OpenShell can do better:
+# `openshell provider create`
+# stores the credential in the gateway and the supervisor injects it at the
+# network boundary, so the agent process never has the key in its environment
+# at all. That is the stronger pattern and the natural next iteration here;
+# it is left out for now because it also moves model routing into the gateway,
+# which is a second moving part to explain on camera.
+
+export OPENAI_API_KEY="__MAAS_API_KEY__"
+export OPENAI_BASE_URL="__MAAS_BASE_URL__"
+
+# OpenCode reads its config from this env var when set, which avoids depending
+# on the HOME the sandbox shell happens to pick.
+if [ -f /sandbox/.config/opencode/opencode.jsonc ]; then
+    OPENCODE_CONFIG_CONTENT=$(cat /sandbox/.config/opencode/opencode.jsonc)
+    export OPENCODE_CONFIG_CONTENT
+fi
+
+# npm installs inside the sandbox land on the writable /sandbox volume, not the
+# read-only image.
+export npm_config_prefix=/sandbox/.npm-global
+export PATH="/sandbox/.npm-global/bin:$PATH"
+
+export FEDAURA_SANDBOX_NAME="__SANDBOX_NAME__"
+export FEDAURA_SANDBOX_DIVISION="__SANDBOX_DIVISION__"

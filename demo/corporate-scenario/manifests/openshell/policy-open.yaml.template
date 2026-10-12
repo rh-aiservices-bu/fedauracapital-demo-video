@@ -1,0 +1,209 @@
+# Fed Aura Capital - the OPEN sandbox policy.
+#
+# Runs in the `opencode-open` sandbox (the Sandbox object is
+# `default--opencode-open`): Dinesh's coding agent in the Developers division.
+# Both source-control hosts are reachable:
+#
+#   gitlab.com      FULL       Fed Aura's sanctioned SCM - clone AND push
+#   github.com      READ-ONLY  research and clone upstream, never push/gist
+#
+# The counterpart policy (policy-secured.yaml.template) drops github.com
+# entirely. Same image, same gateway, same model, same OpenCode build - ONE
+# variable changes between the two sandboxes, which is what makes the contrast
+# legible on camera: the open agent may read GitHub, the secured agent cannot
+# reach it at all.
+#
+# Three enforcement outcomes are demonstrable against THIS file:
+#   GET  https://gitlab.com/api/v4/projects     -> 200  (full access)
+#   GET  https://api.github.com/zen             -> 200  (read-only allows GET)
+#   POST https://api.github.com/gists           -> 403  policy_denied, layer l7
+#
+# That last one is the whole argument for L7 enforcement: the host is allowed,
+# the METHOD is not, so the sandbox answers 403 before the request leaves the
+# cluster. A host-level allowlist cannot express that - it would
+# have to choose between blocking GitHub research entirely or permitting
+# exfiltration.
+#
+# Everything not named below is DENIED. There is no implicit allow: the
+# supervisor's CONNECT proxy refuses any host with no matching endpoint, so
+# pastebin.com, api.anthropic.com, webhook.site and the rest need no rule.
+#
+# Template: __OCP_APPS_DOMAIN__ is replaced at apply time (setup-openshell.sh,
+# render_policy()). Rendered copies ship in the `openshell-provision`
+# ConfigMap so the workbench can fetch them with plain `oc get configmap`.
+#
+# Apply:  openshell policy set --policy <rendered> --wait --timeout 120 opencode-open
+# Test:   ./verify-openshell.sh
+
+version: 1
+
+# Landlock-backed filesystem confinement. The agent gets a read-only root
+# except for the handful of paths it genuinely writes: its own home, the
+# workspace it edits, and /tmp.
+#
+# GOTCHA: a LIVE policy update cannot REMOVE a read_only path. Any policy applied to a running sandbox must carry
+# forward every read_only path already in force, or the update is rejected
+# with `read_only path '<p>' cannot be removed on a live sandbox`. Adding
+# paths is always fine. Keep the three policy files in this directory in sync
+# on read_only, or hot-swapping between them breaks.
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /proc
+    - /dev/urandom
+    - /etc
+    - /opt
+    - /app
+    - /var/log
+  read_write:
+    - /sandbox
+    - /workspace
+    - /tmp
+    - /home/sandbox
+    - /dev/null
+    - /dev/zero
+
+landlock:
+  compatibility: best_effort
+
+# No `process:` block. OpenShell policies can pin run_as_user/run_as_group to
+# `sandbox`, which OpenShift ignores: the restricted-v2 SCC assigns the UID
+# from the namespace's range, so the agent runs as 1000940000 here (verified
+# in-sandbox 2026-10-12) and `whoami` prints that number, not "sandbox".
+# Leaving the block out keeps the file honest about what is actually enforced.
+
+network_policies:
+
+  # The MaaS gateway - the agent's model. Without this the agent cannot think,
+  # so it is the one endpoint that is non-negotiable. Note what it is NOT:
+  # api.openai.com and api.anthropic.com are absent, so the agent cannot be
+  # talked into reaching a model Fed Aura does not govern. Prompts and code
+  # only ever travel to the on-prem gateway.
+  maas_gateway:
+    name: "Fed Aura MaaS gateway"
+    endpoints:
+      - host: "maas.__OCP_APPS_DOMAIN__"
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+    # binaries: WHICH EXECUTABLES may use this rule. The agent's own binary has
+    # to be listed or OpenCode cannot reach the model at all - and naming the
+    # symlink is not enough. /usr/local/bin/opencode is a symlink to
+    # ../lib/node_modules/opencode-ai/bin/opencode.exe and the supervisor
+    # matches the RESOLVED path, so a policy naming only the symlink leaves
+    # OpenCode unable to connect while `curl` to the same host returns 200.
+    # The failure is silent in the TUI; it surfaces in
+    # /sandbox/.local/share/opencode/log/opencode.log as
+    # `AI_APICallError: Cannot connect to API` (diagnosed live 2026-10-12).
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/node }
+      - { path: /usr/bin/python3 }
+      - { path: /usr/local/bin/opencode }
+      - { path: "/usr/local/lib/node_modules/opencode-ai/bin/**" }
+
+  # Package installs are normal agent work; blocking them makes the sandbox
+  # useless rather than secure.
+  npm_registry:
+    name: "npm"
+    endpoints:
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/node }
+      - { path: "/sandbox/.npm-global/**" }
+      - { path: /usr/local/bin/opencode }
+      - { path: "/usr/local/lib/node_modules/opencode-ai/bin/**" }
+
+  pypi:
+    name: "PyPI"
+    endpoints:
+      - host: pypi.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+      - host: files.pythonhosted.org
+        port: 443
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/python3 }
+
+  # Fed Aura's sanctioned SCM. FULL access: the Developers division owns
+  # repositories here, so the agent is allowed to push. This is the block that
+  # the Credit sandbox ALSO gets - the only one it gets.
+  gitlab_full:
+    name: "GitLab (Fed Aura SCM, read-write)"
+    endpoints:
+      - host: gitlab.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+      - host: "*.gitlab.com"
+        port: 443
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/git }
+      - { path: /usr/bin/node }
+      - { path: /usr/local/bin/opencode }
+      - { path: "/usr/local/lib/node_modules/opencode-ai/bin/**" }
+
+  # Public GitHub, READ-ONLY. Clone and read upstream code, never write.
+  # Named `github_readonly` on purpose: a denial names the policy that refused
+  # it, so the audit record reads `"policy": "github_readonly"` rather than
+  # "something was blocked".
+  github_readonly:
+    name: "GitHub (read-only)"
+    endpoints:
+      - host: github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: api.github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: "*.githubusercontent.com"
+        port: 443
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/git }
+      - { path: /usr/bin/node }
+      - { path: /usr/local/bin/opencode }
+      - { path: "/usr/local/lib/node_modules/opencode-ai/bin/**" }
+
+  # Product documentation is worth reading, and read-only costs nothing.
+  redhat_docs:
+    name: "Red Hat documentation (read-only)"
+    endpoints:
+      - host: docs.redhat.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: access.redhat.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/curl }

@@ -1,0 +1,27 @@
+# Red Hat Agent Sandbox operator - the controller behind the
+# sandboxes.agents.x-k8s.io CRD that OpenShell drives.
+#
+# Dev Preview in RHOAI 3.5, Tech Preview in 3.6. Ships in the redhat-operators
+# catalog under a single `preview-0.9` channel (verified live on
+# sandbox2860, 2026-10-12: that is the ONLY channel the packagemanifest
+# advertises - do not "upgrade" it to stable, there is no stable).
+#
+# Installs cluster-wide into openshift-operators (no OperatorGroup needed -
+# the global one is already there). It brings four CRDs:
+#   sandboxes.agents.x-k8s.io               <- the one that matters here
+#   sandboxclaims / sandboxtemplates / sandboxwarmpools (extensions, unused)
+#
+# The RHOAI dashboard's "AI hub > Agents" page reads Sandbox objects, which is
+# why a sandbox created through the OpenShell gateway shows up there as
+# `default--opencode-open` with Sandbox=Sandboxed / Status=Ready.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: agent-sandbox-operator
+  namespace: openshift-operators
+spec:
+  channel: preview-0.9
+  installPlanApproval: Automatic
+  name: agent-sandbox-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

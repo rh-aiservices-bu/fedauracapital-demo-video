@@ -48,4 +48,15 @@ cd demo/corporate-scenario
 ./cleanup-demo.sh                # tear down all demo resources
 ```
 
+The OpenShell agent-sandboxing beat is a separate, optional add-on on top of
+the demo above: two sandboxed OpenCode agents that differ only in which source
+forge they may reach ([docs](demo/corporate-scenario/manifests/openshell/README.md)):
+
+```bash
+cd demo/corporate-scenario
+DEMO_PASSWORD='...' ./setup-openshell.sh   # operator, gateway, 2 agent sandboxes
+./verify-openshell.sh                       # 36 checks
+./cleanup-openshell.sh                      # unwind (leaves the rest of the demo alone)
+```
+
 [maas-guide/](maas-guide/) stays pinned to upstream `main`; the demo never modifies it.

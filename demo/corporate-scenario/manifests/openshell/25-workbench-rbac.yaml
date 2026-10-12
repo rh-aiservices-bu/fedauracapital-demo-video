@@ -1,0 +1,74 @@
+# RBAC that makes the on-camera workbench terminal work, and nothing more.
+#
+# The workbench terminal's `oc` is NOT Dinesh: a code-server workbench runs
+# with the notebook's own ServiceAccount token mounted, so `oc whoami` there
+# returns system:serviceaccount:lenora-dev:lenora-workbench (verified in-pod
+# 2026-10-12). Out of the box that SA has no rights in its own namespace -
+# `oc auth can-i get configmaps -n lenora-dev` returns "no" - which breaks the
+# two read-only commands the demo runs from the workbench terminal:
+#
+#   oc get configmap openshell-policies -o jsonpath='{.data.policy-open\.yaml}'
+#   oc get sandboxes.agents.x-k8s.io -n lenora-dev
+#
+# Scope notes, both deliberate:
+#
+# - A named-resource Role, not ClusterRole/view. `view` would hand the agent's
+#   neighbour SA read access to every ConfigMap, Secret-ish reference, Pod and
+#   Service in the project; all that is actually needed is GET on ONE
+#   ConfigMap.
+#
+# - Bound to the `system:serviceaccounts:lenora-dev` GROUP rather than the
+#   lenora-workbench SA by name, so it keeps working if the workbench is
+#   recreated under a different name - which `cleanup-demo.sh` + `setup-demo.sh`
+#   can do.
+#
+# Nothing here grants WRITE on any Kubernetes object. Creating sandboxes and
+# hot-swapping policies goes through the OpenShell gateway over
+# http://openshell:8080, not the API server: the gateway holds its own
+# ServiceAccount (openshell-sandbox, granted the privileged SCC by
+# setup-openshell.sh) and creates the Sandbox objects on the caller's behalf.
+#
+# The HUMAN in the demo (dinesh-from-developers, via the fedaura-developers
+# group) already holds `edit` here from manifests/lenora/20-rolebinding.yaml.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workbench-read-openshell-config
+  namespace: lenora-dev
+  labels:
+    app: lenora-workbench
+    component: openshell
+rules:
+  # The rendered policies the demo fetches. resourceNames pins it to this one
+  # ConfigMap - note that `list` cannot be restricted by name, so it is not
+  # granted: a single `get` by name is all this needs.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
+    resourceNames:
+      - openshell-policies
+  # Read the Sandbox objects, so the terminal can confirm from the CLI what the
+  # RHOAI dashboard shows under AI hub > Agents > Deployments. list/watch are
+  # included because `oc get sandboxes` with no name is a list call.
+  - apiGroups: ["agents.x-k8s.io"]
+    resources: ["sandboxes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workbench-read-openshell-config
+  namespace: lenora-dev
+  labels:
+    app: lenora-workbench
+    component: openshell
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: workbench-read-openshell-config
+subjects:
+  # Any ServiceAccount in this namespace, so the grant survives a workbench
+  # being recreated under a different name.
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: system:serviceaccounts:lenora-dev

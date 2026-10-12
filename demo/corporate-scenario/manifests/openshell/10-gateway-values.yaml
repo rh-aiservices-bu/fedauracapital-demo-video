@@ -1,0 +1,66 @@
+# Helm values for the OpenShell gateway on OpenShift.
+#
+# Chart: oci://ghcr.io/nvidia/openshell/helm-chart (pinned in
+# setup-openshell.sh via OPENSHELL_CHART_VERSION). The chart's defaults assume
+# a vanilla Kubernetes cluster that lets pods pick their own UID and run a PKI
+# init job; OpenShift's restricted-v2 SCC does not. These four overrides are
+# the whole OpenShift delta:
+#
+# - pkiInitJob.enabled=false   the chart's cert-bootstrap Job wants to write
+#                              into a hostPath-ish location and run as root;
+#                              not needed because this deployment terminates
+#                              TLS at the Route instead (server.disableTls).
+# - podSecurityContext.fsGroup=null / securityContext.runAsUser=null
+#                              the chart hardcodes fsGroup/runAsUser; leaving
+#                              them set makes the pod fail admission under
+#                              restricted-v2, which assigns the UID itself.
+# - server.disableTls=true     the gateway speaks plain HTTP and is never
+#                              published outside the cluster (no Route - see
+#                              the auth note below). The workbench reaches it
+#                              in-cluster over http://openshell:8080 and the
+#                              sandbox supervisor calls back over the pod
+#                              network, so gateway traffic never leaves the
+#                              node's SDN.
+pkiInitJob:
+  enabled: false
+
+podSecurityContext:
+  fsGroup: null
+
+securityContext:
+  runAsUser: null
+
+server:
+  disableTls: true
+
+  auth:
+    # Accept CLI calls with no credentials, as a local developer principal.
+    #
+    # Set as a Helm value rather than by patching the rendered gateway.toml
+    # after the fact: declarative and idempotent, so `helm upgrade` cannot
+    # drift away from it and nothing has to parse TOML.
+    #
+    # The chart calls this UNSAFE and it is: anything that can open a TCP
+    # connection to the gateway can create a sandbox, exec into one, or swap a
+    # policy. Two compensating controls make it acceptable here:
+    #
+    #  1. No Route. Nothing publishes the gateway outside the cluster - with
+    #     auth off, a Route would expose an unauthenticated sandbox-exec API
+    #     to the internet. The Service stays ClusterIP, and nothing here needs
+    #     more: the workbench and the gateway share the lenora-dev namespace,
+    #     so the bare Service name `openshell` resolves and
+    #     `http://openshell:8080` is the only client path. That also removes
+    #     any port-forward to keep alive.
+    #  2. NetworkPolicy (40-gateway-netpol.yaml) restricts ingress on 8080 to
+    #     pods in lenora-dev, so "unauthenticated" means "unauthenticated to
+    #     Dinesh's own project", not to every workload on the cluster.
+    #
+    # The alternative is real auth: the chart supports OIDC on a plaintext
+    # listener (server.oidc.issuer, no cert-manager needed - see the chart's
+    # values.yaml :730) and a cluster built by the MaaS guide already runs a
+    # Keycloak from its 09-external-oidc phase. That is the right answer for
+    # anything long-lived, and the wrong one here: `openshell gateway login`
+    # opens a browser device flow, which cannot be driven non-interactively by
+    # setup-openshell.sh and would put a token-expiry failure mode in the
+    # middle of a video shoot.
+    allowUnauthenticatedUsers: true

@@ -1,0 +1,51 @@
+# Ingress fence around the unauthenticated OpenShell gateway.
+#
+# The gateway runs with server.auth.allowUnauthenticatedUsers=true
+# (10-gateway-values.yaml explains why), which means any client that can reach
+# port 8080 can create a sandbox, exec a command inside one, or hot-swap a
+# policy. There is no Route, so it is not reachable from outside the cluster -
+# but by default every pod on the cluster can still reach a ClusterIP Service.
+# This policy closes that: ingress to the gateway is allowed only from pods in
+# lenora-dev, which is Dinesh's own project.
+#
+# So the trust boundary becomes "anything already running in lenora-dev",
+# which is the workbench, the gateway and the sandbox pods themselves - the
+# same blast radius the workbench's own ServiceAccount already has.
+#
+# Two ports, both needed:
+#   8080  gRPC/HTTP API - the CLI in the workbench, and the sandbox
+#         supervisors calling back into the gateway (grpc_endpoint in the
+#         rendered gateway.toml points at openshell.lenora-dev.svc:8080).
+#   9090  Prometheus metrics, scraped in-namespace.
+#
+# Egress is deliberately NOT restricted here. The gateway must reach the
+# API server to create Sandbox objects, and the sandbox supervisor's own
+# allowlist (the policy files in this directory) is what constrains where
+# AGENT traffic may go - that is the control the demo is about, and it lives
+# at L7 in the supervisor, not in a NetworkPolicy.
+#
+# Note this does not isolate the lenora-workbench pod: manifests/lenora
+# already ships two ingress policies for it, and those stay as they are.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: openshell-gateway-allow-namespace
+  namespace: lenora-dev
+  labels:
+    app: openshell
+    component: gateway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openshell
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # podSelector with no matchLabels = every pod in THIS namespace.
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 9090
