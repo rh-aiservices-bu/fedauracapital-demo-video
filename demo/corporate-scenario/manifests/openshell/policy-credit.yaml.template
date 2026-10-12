@@ -1,0 +1,171 @@
+# Fed Aura Capital - CREDIT sandbox policy (the restricted one).
+#
+# Runs in the `fedaura-credit-opencode` sandbox: the same OpenCode agent, the
+# same image, the same MaaS model as the Developers sandbox. Exactly one thing
+# differs - there is no `github_readonly` block in this file.
+#
+#   gitlab.com      FULL     Fed Aura's sanctioned SCM - clone AND push
+#   github.com      ABSENT   -> denied. Not throttled, not read-only: denied.
+#
+# Why Credit and not Developers: loan files, underwriting thresholds and
+# pricing overrides live in this division's repositories. Fed Aura's control
+# is that Credit source control never touches a public forge. The Developers
+# division may READ public GitHub (upstream libraries are a legitimate need);
+# Credit may not reach it at all, so there is no method, header or token that
+# turns a GitHub request into an allowed one.
+#
+# Note what is NOT written here: no `deny: github.com` rule. Deny-by-default
+# means a host is forbidden by OMISSION. The supervisor's CONNECT proxy has no
+# endpoint to match, so it refuses the tunnel outright:
+#
+#   GET  https://gitlab.com/api/v4/projects  -> 200  (full access)
+#   GET  https://api.github.com/zen          -> CONNECT 403 (host denied)
+#   POST https://api.github.com/gists        -> CONNECT 403 (host denied)
+#
+# Compare with policy-dev.yaml.template, where the same GET returns 200 and
+# only the POST is refused, at layer l7. Two different failures, two different
+# layers, and the denial record names which:
+#   Credit     - refused at the proxy, before TLS to GitHub is ever negotiated
+#   Developers - refused at l7 by `github_readonly` on method+path
+#
+# The filesystem_policy block below is byte-identical to the other two
+# policies in this directory. That is deliberate, not duplication-by-accident:
+# a LIVE policy update cannot remove a read_only path, so swapping policies on
+# a running sandbox only works while these lists agree. verify-openshell.sh
+# asserts it.
+#
+# Template: __OCP_APPS_DOMAIN__ is replaced at apply time.
+#
+# Apply:  openshell policy set --policy <rendered> --wait --timeout 120 fedaura-credit-opencode
+# Test:   ./verify-openshell.sh
+
+version: 1
+
+# Landlock-backed filesystem confinement. The agent gets a read-only root
+# except for the handful of paths it genuinely writes: its own home, the
+# workspace it edits, and /tmp.
+#
+# GOTCHA (upstream, documented in the workshop): a LIVE policy update cannot
+# REMOVE a read_only path. Any policy applied to a running sandbox must carry
+# forward every read_only path already in force, or the update is rejected
+# with `read_only path '<p>' cannot be removed on a live sandbox`. Adding
+# paths is always fine. Keep the three policy files in this directory in sync
+# on read_only, or hot-swapping between them breaks.
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /proc
+    - /dev/urandom
+    - /etc
+    - /opt
+    - /app
+    - /var/log
+  read_write:
+    - /sandbox
+    - /workspace
+    - /tmp
+    - /home/sandbox
+    - /dev/null
+    - /dev/zero
+
+landlock:
+  compatibility: best_effort
+
+process:
+  run_as_user: sandbox
+  run_as_group: sandbox
+
+network_policies:
+
+  # The MaaS gateway - the agent's model. Without this the agent cannot think,
+  # so it is the one endpoint that is non-negotiable. Note what it is NOT:
+  # api.openai.com and api.anthropic.com are absent, so the agent cannot be
+  # talked into reaching a model Fed Aura does not govern. Prompts and code
+  # only ever travel to the on-prem gateway.
+  maas_gateway:
+    name: "Fed Aura MaaS gateway"
+    endpoints:
+      - host: "maas.__OCP_APPS_DOMAIN__"
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/node }
+      - { path: /usr/bin/python3 }
+
+  # Package installs are normal agent work; blocking them makes the sandbox
+  # useless rather than secure.
+  npm_registry:
+    name: "npm"
+    endpoints:
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/node }
+      - { path: /usr/local/bin/opencode }
+      - { path: "/sandbox/.npm-global/**" }
+
+  pypi:
+    name: "PyPI"
+    endpoints:
+      - host: pypi.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+      - host: files.pythonhosted.org
+        port: 443
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/python3 }
+      - { path: /usr/local/bin/uv }
+
+  # Fed Aura's sanctioned SCM. FULL access: the Developers division owns
+  # repositories here, so the agent is allowed to push. This is the block that
+  # the Credit sandbox ALSO gets - the only one it gets.
+  gitlab_full:
+    name: "GitLab (Fed Aura SCM, read-write)"
+    endpoints:
+      - host: gitlab.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+      - host: "*.gitlab.com"
+        port: 443
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/git }
+      - { path: /usr/bin/node }
+
+  # Product documentation is worth reading, and read-only costs nothing.
+  redhat_docs:
+    name: "Red Hat documentation (read-only)"
+    endpoints:
+      - host: docs.redhat.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: access.redhat.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/curl }

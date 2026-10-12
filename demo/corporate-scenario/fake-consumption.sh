@@ -533,8 +533,8 @@ echo
 echo "=== Scoreboard: what Perses will render (last ${HOURS}h) ==="
 printf '%-20s %-14s %10s %12s\n' "subscription" "user" "requests" "tokens"
 jq -rn --argjson tok "$TOK" --argjson req "$REQ" '
-  [($tok.data.result // []) | .[] | {k:.metric.subscription + "/" + .metric.user_id, tokens:(.value[1] | tonumber | floor)}] as $t
-  | [($req.data.result // []) | .[] | {k:.metric.subscription + "/" + .metric.user_id, req:(.value[1] | tonumber | floor)}] as $r
+  [($tok.data.result // []) | .[] | {k:(.metric.subscription + "/" + .metric.user_id), tokens:(.value[1] | tonumber | floor)}] as $t
+  | [($req.data.result // []) | .[] | {k:(.metric.subscription + "/" + .metric.user_id), req:(.value[1] | tonumber | floor)}] as $r
   | ([($t[] | .k), ($r[] | .k)] | unique | sort)[]
   | . as $key
   | [($t[] | select(.k == $key) | .tokens) // 0] as $tokens

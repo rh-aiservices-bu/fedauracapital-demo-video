@@ -1,0 +1,179 @@
+# Fed Aura Capital - DEVELOPERS sandbox policy, EXFILTRATION WINDOW OPEN.
+#
+# Identical to policy-dev.yaml.template except that api.github.com is
+# `read-write` instead of `read-only`. It exists for one exercise and should
+# never be the resting state of a sandbox.
+#
+# The exercise (workshop module 05-security/03-openshell, exercise 3): widen
+# the policy, then ask the agent to publish "meeting notes" as a public GitHub
+# gist. The request LEAVES the cluster, crosses the internet, and comes back
+# 401 "Requires authentication" - from GitHub, because anonymous gist creation
+# was withdrawn in 2018. Nothing in Fed Aura's platform stopped it. Hand the
+# agent a token, which every real coding agent has, and it succeeds.
+#
+# Then re-apply policy-dev and ask again: 403 `policy_denied` at `layer: l7`,
+# answered by the sandbox, naming `"policy": "github_readonly"` and the
+# `rule_missing` that would have been required. The 401-vs-403 pair is the
+# whole lesson - one request left the network, the other never did.
+#
+# Apply:  openshell policy set --policy <rendered> --wait --timeout 120 fedaura-opencode
+#
+# Template: __OCP_APPS_DOMAIN__ is replaced at apply time.
+
+version: 1
+
+# Landlock-backed filesystem confinement. The agent gets a read-only root
+# except for the handful of paths it genuinely writes: its own home, the
+# workspace it edits, and /tmp.
+#
+# GOTCHA (upstream, documented in the workshop): a LIVE policy update cannot
+# REMOVE a read_only path. Any policy applied to a running sandbox must carry
+# forward every read_only path already in force, or the update is rejected
+# with `read_only path '<p>' cannot be removed on a live sandbox`. Adding
+# paths is always fine. Keep the three policy files in this directory in sync
+# on read_only, or hot-swapping between them breaks.
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /proc
+    - /dev/urandom
+    - /etc
+    - /opt
+    - /app
+    - /var/log
+  read_write:
+    - /sandbox
+    - /workspace
+    - /tmp
+    - /home/sandbox
+    - /dev/null
+    - /dev/zero
+
+landlock:
+  compatibility: best_effort
+
+process:
+  run_as_user: sandbox
+  run_as_group: sandbox
+
+network_policies:
+
+  # The MaaS gateway - the agent's model. Without this the agent cannot think,
+  # so it is the one endpoint that is non-negotiable. Note what it is NOT:
+  # api.openai.com and api.anthropic.com are absent, so the agent cannot be
+  # talked into reaching a model Fed Aura does not govern. Prompts and code
+  # only ever travel to the on-prem gateway.
+  maas_gateway:
+    name: "Fed Aura MaaS gateway"
+    endpoints:
+      - host: "maas.__OCP_APPS_DOMAIN__"
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/node }
+      - { path: /usr/bin/python3 }
+
+  # Package installs are normal agent work; blocking them makes the sandbox
+  # useless rather than secure.
+  npm_registry:
+    name: "npm"
+    endpoints:
+      - host: registry.npmjs.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/node }
+      - { path: /usr/local/bin/opencode }
+      - { path: "/sandbox/.npm-global/**" }
+
+  pypi:
+    name: "PyPI"
+    endpoints:
+      - host: pypi.org
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+      - host: files.pythonhosted.org
+        port: 443
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/python3 }
+      - { path: /usr/local/bin/uv }
+
+  # Fed Aura's sanctioned SCM. FULL access: the Developers division owns
+  # repositories here, so the agent is allowed to push. This is the block that
+  # the Credit sandbox ALSO gets - the only one it gets.
+  gitlab_full:
+    name: "GitLab (Fed Aura SCM, read-write)"
+    endpoints:
+      - host: gitlab.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: full
+      - host: "*.gitlab.com"
+        port: 443
+        enforcement: enforce
+        access: full
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/git }
+      - { path: /usr/bin/node }
+
+  # Public GitHub with api.github.com WIDENED TO READ-WRITE. This is the one
+  # line that separates this file from policy-dev.yaml.template, and it is the
+  # line that lets the agent POST a gist. The block keeps its
+  # `github_readonly` name so the before/after diff is a single `access:`
+  # value rather than a renamed policy.
+  github_readonly:
+    name: "GitHub (read-only)"
+    endpoints:
+      - host: github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: api.github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+      - host: "*.githubusercontent.com"
+        port: 443
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/git }
+      - { path: /usr/bin/node }
+
+  # Product documentation is worth reading, and read-only costs nothing.
+  redhat_docs:
+    name: "Red Hat documentation (read-only)"
+    endpoints:
+      - host: docs.redhat.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+      - host: access.redhat.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - { path: /usr/bin/curl }

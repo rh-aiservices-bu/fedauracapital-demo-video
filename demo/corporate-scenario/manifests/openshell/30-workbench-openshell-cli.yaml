@@ -1,0 +1,96 @@
+# Puts the `openshell` CLI on Dinesh's workbench PATH.
+#
+# The workshop ships this as a custom workbench IMAGE
+# (templates/admin/custom-workbench/Containerfile: the RHOAI code-server base
+# plus a curl of the OpenShell release tarball into /usr/local/bin). This repo
+# does not build or push images for the demo, and it does not need to: the one
+# thing that Containerfile contributes to the OpenShell section is a ~10MB
+# static musl binary, and the Lenora workbench already keeps its tools on the
+# PVC (Zoo Code and the OpenCode CLI arrive the same way, via lenora-seed in
+# manifests/lenora/10-workbench.yaml). One Job, no registry, no 2GB image
+# pull, and `./cleanup-demo.sh` still removes it with the PVC.
+#
+# Shape copied from the proven lenora-seed Job:
+# - same image as the notebook (shell present, UID matches the PVC's files -
+#   free cgr.dev images run as 65532 and minio-client has no shell at all)
+# - PVC mounted at /work. /work is the notebook's /opt/app-root/src ($HOME),
+#   so /work/bin == $HOME/bin.
+# - RWO PVC mounted while the notebook pod also has it: legal because both
+#   land on the same node (single-node cluster), exactly as lenora-seed does.
+# - idempotent: an openshell of the pinned version already on the PVC is a
+#   no-op, so re-running ./setup-openshell.sh costs nothing.
+#
+# No PATH plumbing is needed: the RHOAI code-server image already carries
+# /opt/app-root/src/bin as the SECOND entry of the default PATH (verified
+# in-pod 2026-10-12), and that path IS $HOME/bin on the PVC. Dropping a binary
+# at /work/bin therefore makes `openshell` resolve in every new terminal with
+# no .bashrc edit and no re-login.
+#
+# Gateway registration is deliberately NOT automated here - the workshop has
+# the user run it on camera, and it is the line that teaches where the gateway
+# lives:
+#
+#   openshell gateway remove openshift 2>/dev/null
+#   openshell gateway add http://openshell:8080 --name openshift --local
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lenora-openshell-cli
+  namespace: lenora-dev
+  labels:
+    app: lenora-workbench
+    component: openshell
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: lenora-workbench
+        component: openshell
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: install-openshell
+          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.5
+          env:
+            # Kept in step with OPENSHELL_CLI_VERSION in setup-openshell.sh.
+            # The gateway (Helm chart) and the CLI are released together from
+            # the NVIDIA/OpenShell repo and the wire protocol between them is
+            # NOT stable across minor versions - a 0.0.x CLI cannot drive a
+            # 0.1.x gateway. Bump both or neither.
+            - name: OPENSHELL_CLI_VERSION
+              value: "0.1.3"
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              BIN=/work/bin/openshell
+              WANT="openshell ${OPENSHELL_CLI_VERSION}"
+              if [ -x "$BIN" ] && [ "$("$BIN" --version 2>/dev/null)" = "$WANT" ]; then
+                echo "openshell CLI ${OPENSHELL_CLI_VERSION} already present - skipping"
+              else
+                mkdir -p /work/bin
+                # x86_64 musl: statically linked, so it runs on the RHEL9
+                # code-server base without pulling glibc versions in.
+                URL="https://github.com/NVIDIA/OpenShell/releases/download/v${OPENSHELL_CLI_VERSION}/openshell-x86_64-unknown-linux-musl.tar.gz"
+                echo "downloading ${URL}"
+                curl -fsSL "$URL" -o /tmp/openshell.tar.gz
+                tar xzf /tmp/openshell.tar.gz -C /tmp
+                # The tarball layout has moved between releases; find the
+                # executable rather than assuming a path.
+                found=$(find /tmp -name openshell -type f -perm -u+x | head -1)
+                [ -n "$found" ] || { echo "no openshell binary in the tarball"; exit 1; }
+                install -m 0755 "$found" "$BIN"
+                rm -rf /tmp/openshell.tar.gz /tmp/openshell-*
+                echo "installed $("$BIN" --version)"
+              fi
+              # /work/bin == $HOME/bin, already on the image's default PATH.
+              echo "workbench openshell CLI ready at \$HOME/bin/openshell"
+          volumeMounts:
+            - name: workbench-storage
+              mountPath: /work
+      volumes:
+        - name: workbench-storage
+          persistentVolumeClaim:
+            claimName: lenora-workbench

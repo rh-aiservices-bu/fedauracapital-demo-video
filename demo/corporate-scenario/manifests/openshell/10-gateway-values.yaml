@@ -1,0 +1,35 @@
+# Helm values for the OpenShell gateway on OpenShift.
+#
+# Chart: oci://ghcr.io/nvidia/openshell/helm-chart (pinned in
+# setup-openshell.sh via OPENSHELL_CHART_VERSION). Upstream defaults assume a
+# vanilla Kubernetes cluster that lets pods pick their own UID and run a PKI
+# init job; OpenShift's restricted-v2 SCC does not. These four overrides are
+# the whole OpenShift delta (same set the workshop's
+# templates/user/openshell/manifests/openshell/values.yaml carries):
+#
+# - pkiInitJob.enabled=false   the chart's cert-bootstrap Job wants to write
+#                              into a hostPath-ish location and run as root;
+#                              not needed because this deployment terminates
+#                              TLS at the Route instead (server.disableTls).
+# - podSecurityContext.fsGroup=null / securityContext.runAsUser=null
+#                              the chart hardcodes fsGroup/runAsUser; leaving
+#                              them set makes the pod fail admission under
+#                              restricted-v2, which assigns the UID itself.
+# - server.disableTls=true     the gateway speaks plain HTTP inside the
+#                              cluster; the Route (20-route.yaml) does edge
+#                              TLS for anything coming from outside, and the
+#                              workbench reaches it in-cluster over
+#                              http://openshell:8080. The sandbox supervisor
+#                              talks to it over the pod network, which never
+#                              leaves the node's SDN.
+pkiInitJob:
+  enabled: false
+
+podSecurityContext:
+  fsGroup: null
+
+securityContext:
+  runAsUser: null
+
+server:
+  disableTls: true
