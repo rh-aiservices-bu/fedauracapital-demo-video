@@ -98,25 +98,25 @@ spec:
                       subscription=~"$subscription", model="glm-53-flash",
                       response_type="hit"} | label_format model="{{ if eq
                       .model `glm-53-flash` }}claude-opus-5-1{{ else }}{{
-                      .model }}{{ end }}" | unwrap tokens_total
+                      .model }}{{ end }}" | unwrap tokens_total | __error__=""
                       [$__range])) * 3.0 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="gpt-oss/120b",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="kimi/k3",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="nemotron/3.5-lightning",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)) or vector(0)
       costBurnRate:
         kind: Panel
@@ -144,25 +144,25 @@ spec:
                       sum((sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="glm-53-flash",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [1h])) * 3.0 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="gpt-oss/120b",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [1h])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="kimi/k3",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [1h])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="nemotron/3.5-lightning",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [1h])) * 0.5 / 1000000)) or vector(0)
       totalRequests:
         kind: Panel
@@ -217,25 +217,25 @@ spec:
                       ((sum((sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="glm-53-flash",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 3.0 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="gpt-oss/120b",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="kimi/k3",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="nemotron/3.5-lightning",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)) or vector(0))
                       / sum(count_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription",
@@ -289,7 +289,7 @@ spec:
                       }}Developers{{ else if eq .subscription `fedaura-it`
                       }}IT{{ else if eq .subscription `fedaura-marketing`
                       }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
-                      unwrap tokens_total
+                      unwrap tokens_total | __error__=""
                       [$__range])) * 3.0 / 1000000)
                       or
                       (sum by (model, division)
@@ -303,7 +303,7 @@ spec:
                       }}Developers{{ else if eq .subscription `fedaura-it`
                       }}IT{{ else if eq .subscription `fedaura-marketing`
                       }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
-                      unwrap tokens_total
+                      unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
@@ -317,7 +317,7 @@ spec:
                       }}Developers{{ else if eq .subscription `fedaura-it`
                       }}IT{{ else if eq .subscription `fedaura-marketing`
                       }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
-                      unwrap tokens_total
+                      unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
@@ -331,7 +331,7 @@ spec:
                       }}Developers{{ else if eq .subscription `fedaura-it`
                       }}IT{{ else if eq .subscription `fedaura-marketing`
                       }}Marketing{{ else }}{{ .subscription }}{{ end }}" |
-                      unwrap tokens_total
+                      unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000))
       costByModel:
         kind: Panel
@@ -374,25 +374,25 @@ spec:
                       subscription=~"$subscription", model="glm-53-flash",
                       response_type="hit"} | label_format model="{{ if eq
                       .model `glm-53-flash` }}claude-opus-5-1{{ else }}{{
-                      .model }}{{ end }}" | unwrap tokens_total
+                      .model }}{{ end }}" | unwrap tokens_total | __error__=""
                       [$__range])) * 3.0 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="gpt-oss/120b",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="kimi/k3",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, division)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="nemotron/3.5-lightning",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000))
       costByUser:
         kind: Panel
@@ -433,25 +433,25 @@ spec:
                       ((sum by (model, user_id)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="glm-53-flash",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 3.0 / 1000000)
                       or
                       (sum by (model, user_id)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="gpt-oss/120b",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, user_id)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="kimi/k3",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000)
                       or
                       (sum by (model, user_id)
                       (sum_over_time({service_name="models-as-a-service",
                       subscription=~"$subscription", model="nemotron/3.5-lightning",
-                      response_type="hit"} | unwrap tokens_total
+                      response_type="hit"} | unwrap tokens_total | __error__=""
                       [$__range])) * 0.5 / 1000000))
     layouts:
       - kind: Grid

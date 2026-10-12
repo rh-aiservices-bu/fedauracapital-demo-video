@@ -60,6 +60,21 @@
 # PREREQUISITE: the LokiStack CR must set spec.limits.global.queries.
 # maxQuerySeries: 100000 - the default 500 400s every per-user aggregation
 # at org scale (76k user_ids is 76k series).
+#
+# PREREQUISITE 2 (INODES, hit live 2026-10-12 on ocp-7kmfw): every token count
+# is a stream label, so an ORG_SCALE run creates ~480K single-record streams =
+# ~480K tiny S3 objects. The guide's MinIO PVC (manifests/07-observability/
+# usage-logging/minio.yaml, 10Gi ext4 = 655K inodes) runs OUT OF INODES, not
+# out of space (2.6G/10G used, 100% IUse%). The ingester then retries forever
+# with "failed to flush chunks: store put chunk: upload s3 object: Storage
+# backend has reached its minimum free drive threshold" and ONLY the last ~3h
+# of records answer queries (query_ingesters_within=3h serves those from
+# memory) - the 6-day trend looks empty while the push reports 0 failures.
+# Fix before an ORG_SCALE run (ext4 grows its inode tables online, no data loss):
+#   oc patch pvc minio-data -n redhat-ods-monitoring \
+#     -p '{"spec":{"resources":{"requests":{"storage":"120Gi"}}}}'
+#   oc exec -n redhat-ods-monitoring deploy/minio -- df -ih /data  # want IUse% < 20
+# The ingester drains its backlog on its own afterwards (~3K streams/min).
 
 # Usage:
 #   ./fake-consumption.sh  # 8 users / 6 divisions / last hour

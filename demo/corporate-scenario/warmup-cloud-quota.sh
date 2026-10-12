@@ -139,10 +139,24 @@ while [ "$burned" -lt "$CAP" ] && [ "$round" -lt "$MAX_ROUNDS" ]; do
 done
 
 if [ "$limited" != "1" ]; then
-  echo
-  echo "Cap NOT exhausted after ${MAX_ROUNDS} rounds (${burned} tokens)."
-  echo "Check: subscription ${SUB}, model ${MODEL} cap, and PARALLEL/MAX_TOKENS."
-  exit 1
+  # The while loop also ends on `burned >= CAP`, and the gateway only starts
+  # answering 429 once the counter has CROSSED the cap - so a run that spends
+  # the last of the budget in its final round never SEES a 429, even though the
+  # quota is now gone (observed 2026-10-12: 112083/100000 burned, next request
+  # 429). Probe once before calling it a failure.
+  PROBE_CODE=$(curl -sk --max-time 60 -o "$TMP/probe" -w "%{http_code}" \
+    -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -X POST \
+    -d "$BODY" "$ENDPOINT")
+  if [ "$PROBE_CODE" = "429" ]; then
+    limited=1
+    echo
+    echo "  (loop ended on the token count, not on a 429 - confirmation probe: 429)"
+  else
+    echo
+    echo "Cap NOT exhausted after ${MAX_ROUNDS} rounds (${burned} tokens, probe ${PROBE_CODE})."
+    echo "Check: subscription ${SUB}, model ${MODEL} cap, and PARALLEL/MAX_TOKENS."
+    exit 1
+  fi
 fi
 
 echo

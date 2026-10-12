@@ -52,7 +52,10 @@ ROUTE_HOST=$(oc get route maas-default-gateway-https -n "$GATEWAY_NS" -o jsonpat
 if [ -n "${ROUTE_HOST:-}" ]; then
   MAAS_URL=${MAAS_URL:-"https://${ROUTE_HOST}"}
 else
-  MAAS_URL=${MAAS_URL:-"https://maas.apps.${CLUSTER_DOMAIN}"}
+  # ingresses.config/cluster .spec.domain already carries the apps. prefix
+  # (apps.<cluster>.<base>), same as every other script here - no passthrough
+  # Route exists on cloud clusters, where the Gateway gets a real LB.
+  MAAS_URL=${MAAS_URL:-"https://maas.${CLUSTER_DOMAIN}"}
 fi
 
 newest_gw_pod() {
