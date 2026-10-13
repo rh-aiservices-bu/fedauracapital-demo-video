@@ -120,7 +120,65 @@ cd demo/corporate-scenario
 ./cleanup-demo.sh        # teardown — WARNING: deletes the workbench PVC
                          # (extensions, OpenCode CLI + Lenora starter gone until next setup)
 
+# OpenShell agent sandboxing add-on (optional, independent of the above)
+DEMO_PASSWORD='...' ./setup-openshell.sh  # operator + gateway + 2 sandboxed OpenCode agents (~3 min)
+                         #   idempotent; FORCE_RECREATE=true rebuilds both sandboxes
+./verify-openshell.sh    # 36 checks; SKIP_AGENT=1 skips the two live model calls (~90s)
+./cleanup-openshell.sh   # unwind just this add-on; --operator also removes the operator
 ```
+
+## OpenShell sandboxes (agent-sandboxing beat)
+
+- Two OpenCode agents in `lenora-dev`, **identical except their egress policy**:
+  `opencode-open` (GitLab full + GitHub read-only) and `opencode-secured`
+  (GitLab full, GitHub unreachable). Sandbox objects are
+  `default--opencode-open` and `default--opencode-secured`. They appear in the
+  RHOAI dashboard under **AI hub > Agents > Deployments** as `Sandboxed` and
+  `Ready`, with an empty `Framework` column (whole-agent sandboxing).
+- **Nothing to set up on camera.** The `openshell` CLI is on the workbench PVC
+  at `$HOME/bin/openshell` (already on the image's default PATH) and the
+  gateway is pre-registered, so a fresh terminal can go straight in:
+
+  ```bash
+  openshell sandbox list                                      # both Ready
+  openshell sandbox exec --name opencode-open --tty -- bash -l
+  opencode                                                    # key + model already exported
+  ```
+
+- Use `exec --tty`, **not** `sandbox connect`. Only one client may own the
+  sandbox's original shell and the gateway tracks that ownership, not your
+  terminal. A session that ended without `Ctrl-P Ctrl-Q` leaves every later
+  `connect` hanging or `attached read-only`, even from a workbench that no
+  longer exists. Do NOT try to clear it with `sandbox stop`: a stopped sandbox
+  cannot re-bootstrap its gateway token and every later `start` fails with
+  `IssueSandboxToken bootstrap exchange failed`. Delete and recreate instead.
+- The money shot, run from the workbench terminal:
+
+  ```bash
+  # open agent: reads GitHub fine, cannot write to it
+  openshell sandbox exec --name opencode-open -- curl -s -o /dev/null -w '%{http_code}\n' https://api.github.com/zen
+  openshell sandbox exec --name opencode-open -- curl -s -X POST https://api.github.com/gists
+  #   -> {"error":"policy_denied","layer":"l7","policy":"github_readonly",...}
+
+  # secured agent: GitHub does not exist to it, GitLab does
+  openshell sandbox exec --name opencode-secured -- curl -sv https://api.github.com/zen
+  #   -> Immediate connect fail for 198.18.0.2: Permission denied
+  openshell sandbox exec --name opencode-secured -- curl -s -o /dev/null -w '%{http_code}\n' https://gitlab.com/api/v4/projects
+  #   -> 200
+  ```
+
+- Policy swap is **hot-loaded** (no restart, the agent keeps running):
+  `openshell policy set --policy policy-open.yaml --wait --timeout 120 opencode-open`.
+  Policies are published rendered in the `openshell-policies` ConfigMap:
+  `oc get configmap openshell-policies -o jsonpath='{.data.policy-open\.yaml}'`
+  (escape the dot, or it silently returns nothing).
+- The agents think with `claude-opus-5-1` through Fed Aura's own MaaS gateway on
+  a key minted for `dinesh-from-developers`, so division caps apply to the agent
+  as they do to a human. Key lives in secret `openshell-maas-key`.
+- Gateway has **no Route** by design (it accepts unauthenticated calls, so it
+  stays ClusterIP + NetworkPolicy-fenced to the namespace). Reach it only from
+  inside `lenora-dev` as `http://openshell:8080`.
+- Full detail + gotchas: [manifests/openshell/README.md](manifests/openshell/README.md).
 
 ## Console screenshots
 

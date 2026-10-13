@@ -259,6 +259,41 @@ Representative output from `run-demo.sh`:
   base guide's `verify.sh` re-creates the policy; re-run `./setup-demo.sh` to
   hide it again. `cleanup-demo.sh` restores the policy.
 
+## OpenShell agent sandboxing (optional add-on)
+
+Two sandboxed OpenCode agents in `lenora-dev`. Same image, same gateway, same
+model. The only difference is what they are allowed to reach on the network.
+Full detail in [manifests/openshell/README.md](manifests/openshell/README.md).
+
+| sandbox | GitLab | GitHub |
+|---|---|---|
+| `opencode-open` | full | read-only: `GET` 200, `POST /gists` 403 at `layer: l7` |
+| `opencode-secured` | full | blocked: `connect()` refused, no socket |
+
+```bash
+DEMO_PASSWORD='...' ./setup-openshell.sh   # ~3 min, idempotent
+./verify-openshell.sh                       # 36 checks
+```
+
+Everything on camera happens in the Lenora workbench terminal: the `openshell`
+CLI is installed on the workbench PVC and the gateway is registered already, so
+the demo opens with nothing left to set up.
+
+```bash
+openshell sandbox list                                      # both already Ready
+openshell sandbox exec --name opencode-open --tty -- bash -l
+opencode                                                    # model + key already in the env
+```
+
+The two GitHub refusals are different failures at different layers, and that is
+the point: `opencode-secured` omits the host from its policy, so deny-by-default
+stops the socket from ever opening; `opencode-open` allows the host but not the
+method, so the supervisor answers at layer 7 with a JSON body naming
+`github_readonly` and the `rule_missing` that would have been required. A
+host-level allowlist could express neither. Use `exec --tty` rather than
+`sandbox connect`; the add-on README explains why a wedged `connect` cannot be
+cleared without deleting the sandbox.
+
 ## Talk track
 
 1. **Start with the CIO's problem.** 80,000 people, seven divisions. Last
@@ -424,6 +459,9 @@ demo/corporate-scenario/
   warmup-cloud-quota.sh  # burn a cloud model's hourly quota for a real 429
   verify-fa-cap.sh       # automated verification (63 tests)
   cleanup-demo.sh        # tear down all demo resources
+  setup-openshell.sh     # OpenShell add-on: operator, gateway, 2 sandboxed OpenCode agents
+  verify-openshell.sh    # OpenShell add-on verification (36 tests)
+  cleanup-openshell.sh   # unwind the OpenShell add-on (leaves the rest of the demo alone)
   gateway-wasm-watchdog.sh  # diagnose/restart the gateway on the wasm-shim failure signature
   screenshot.sh           # console screenshot runner (drives screenshots.mjs)
   screenshots.mjs         # shot registry + Playwright console captures
@@ -439,6 +477,17 @@ demo/corporate-scenario/
       10-workbench.yaml      # Notebook CR + PVC
       20-rolebinding.yaml    # dev edit / prod view-only RoleBindings
       30-seed.yaml           # starter-seed Job (Zoo Code + OpenCode)
+    openshell/               # agent-sandboxing add-on - see manifests/openshell/README.md
+      README.md              # the OpenShell beat: two agents, one policy difference
+      00-operator.yaml       # Agent Sandbox operator Subscription
+      10-gateway-values.yaml # OpenShell gateway Helm values (OpenShift overrides + auth)
+      25-workbench-rbac.yaml # named-resource Role: workbench SA reads the policy ConfigMap
+      30-workbench-openshell-cli.yaml  # Job: openshell CLI onto the workbench PVC
+      40-gateway-netpol.yaml # ingress fence - only lenora-dev pods reach the gateway
+      policy-open.yaml.template        # GitLab full + GitHub read-only
+      policy-secured.yaml.template     # GitLab full only - GitHub unreachable
+      policy-exfil-open.yaml.template  # api.github.com widened, for the exfiltration demo
+      config/                # OpenCode provider config + sandbox login environment
   dashboards/            # the three Fed Aura Perses dashboards (division + user + cost)
   materials/             # video assets M1-M5 (email, architecture, org chart, access matrix, cut card)
   screenshots/           # captured after setup on a live cluster

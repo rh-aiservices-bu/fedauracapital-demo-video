@@ -1,0 +1,67 @@
+// Fed Aura Capital - OpenCode config for the OpenShell sandboxes.
+//
+// Uploaded to /sandbox/.config/opencode/opencode.jsonc in BOTH sandboxes;
+// __MAAS_BASE_URL__ is replaced at upload time by setup-openshell.sh.
+//
+// JSONC, so these are real line comments. They have to be: OpenCode validates
+// the config against a schema and rejects unknown top-level keys, so the
+// "//"-prefixed STRING KEYS that are a common trick elsewhere fail here with
+// `Configuration is invalid ... Unrecognized keys` (hit live 2026-10-12).
+//
+// Why only the three external models: baseURL is the MaaS gateway root /v1,
+// which is how Fed Aura addresses its EXTERNAL models (see fire_one() in
+// verify-fa-cap.sh). The three on-prem models sit behind per-namespace paths
+// (/self-hosted-models/<model>/v1) with different served names, so they
+// cannot share one baseURL - and they are llm-d simulator pods, which do not
+// drive tool calls convincingly on camera.
+//
+// Entitlements still apply. This file lists what the gateway can route;
+// MaaSSubscription decides what the CALLER may use. The key injected
+// alongside it belongs to dinesh-from-developers, so claude-opus-5-1 answers
+// 200 while gemini-3-pro answers 403 - the same per-division governance the
+// rest of this demo is about, now applied to an agent instead of a human.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "maas/claude-opus-5-1",
+  "small_model": "maas/claude-opus-5-1",
+  "enabled_providers": ["maas"],
+  "provider": {
+    "maas": {
+      "api": "openai",
+      "name": "Fed Aura MaaS",
+      "env": ["OPENAI_API_KEY"],
+      "options": {
+        "baseURL": "__MAAS_BASE_URL__"
+      },
+      "models": {
+        "claude-opus-5-1": {
+          "name": "Claude Opus 5.1 (Fed Aura cloud)",
+          "tool_call": true,
+          "reasoning": true,
+          "attachment": false,
+          "temperature": true,
+          "limit": { "context": 131072, "output": 16384 },
+          "cost": { "input": 0, "output": 0 }
+        },
+        "gemini-3-pro": {
+          "name": "Gemini 3 Pro (Fed Aura cloud)",
+          "tool_call": true,
+          "reasoning": true,
+          "attachment": false,
+          "temperature": true,
+          "limit": { "context": 131072, "output": 16384 },
+          "cost": { "input": 0, "output": 0 }
+        },
+        "terra-large-context": {
+          "name": "Terra Large Context (Fed Aura cloud)",
+          "tool_call": true,
+          "reasoning": false,
+          "attachment": false,
+          "temperature": true,
+          "limit": { "context": 131072, "output": 16384 },
+          "cost": { "input": 0, "output": 0 }
+        }
+      }
+    }
+  }
+}
