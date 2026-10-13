@@ -60,6 +60,35 @@
 # PREREQUISITE: the LokiStack CR must set spec.limits.global.queries.
 # maxQuerySeries: 100000 - the default 500 400s every per-user aggregation
 # at org scale (76k user_ids is 76k series).
+#
+# DON'T USE ORG_SCALE FOR THE VIDEO - use the light 8-user backfill plus
+# FEDAURA_USAGE_SCALE=9500 ./apply-usage-dashboards.sh instead (see that
+# script's header). Re-confirmed the hard way 2026-10-12 on ocp-7kmfw: a real
+# 76k-user backfill is unservable on a 1-node cluster, exactly as the
+# 2026-10-06 experiment found. Three separate walls, in the order they hit:
+#
+#   1. INODES, not space. Every token count is a stream label, so the run
+#      creates ~480K single-record streams = ~480K tiny S3 objects. The MinIO
+#      PVC (manifests/07-observability/usage-logging/minio.yaml, 10Gi ext4 =
+#      655K inodes) runs out of inodes at 2.6G/10G used, 100% IUse%. The
+#      ingester then retries forever ("failed to flush chunks: store put
+#      chunk: upload s3 object: Storage backend has reached its minimum free
+#      drive threshold") and only the last ~3h of records answer queries
+#      (query_ingesters_within=3h serves those from memory) - the 6-day trend
+#      looks empty while the push reports 0 failures. Growing the pvc to 120Gi
+#      unblocks it online (ext4 grows its inode tables, no data loss) and the
+#      ingester drains at ~3K streams/min.
+#   2. One querier can't keep up. A 6h range query takes ~51s on 1x.demo
+#      (measured direct against the query-frontend, 76009 series). Bumping
+#      spec.size to 1x.extra-small (2 queriers) takes the same query to ~7s.
+#   3. Panels grouped by user_id 413 regardless. The query-frontend merges
+#      every sub-query keyed by the output labels, so by (user_id) means 76k
+#      series x every step: "response larger than the max (135152474 vs
+#      104857600)". topk only helps where Loki can shard it into the
+#      sub-queries. That is what the console surfaces as a 504.
+#
+# The scale factor avoids all three: same ~48 streams, panels in ~1s, and the
+# stat panels still read 76,000 active users.
 
 # Usage:
 #   ./fake-consumption.sh  # 8 users / 6 divisions / last hour
@@ -504,8 +533,8 @@ echo
 echo "=== Scoreboard: what Perses will render (last ${HOURS}h) ==="
 printf '%-20s %-14s %10s %12s\n' "subscription" "user" "requests" "tokens"
 jq -rn --argjson tok "$TOK" --argjson req "$REQ" '
-  [($tok.data.result // []) | .[] | {k:.metric.subscription + "/" + .metric.user_id, tokens:(.value[1] | tonumber | floor)}] as $t
-  | [($req.data.result // []) | .[] | {k:.metric.subscription + "/" + .metric.user_id, req:(.value[1] | tonumber | floor)}] as $r
+  [($tok.data.result // []) | .[] | {k:(.metric.subscription + "/" + .metric.user_id), tokens:(.value[1] | tonumber | floor)}] as $t
+  | [($req.data.result // []) | .[] | {k:(.metric.subscription + "/" + .metric.user_id), req:(.value[1] | tonumber | floor)}] as $r
   | ([($t[] | .k), ($r[] | .k)] | unique | sort)[]
   | . as $key
   | [($t[] | select(.k == $key) | .tokens) // 0] as $tokens
