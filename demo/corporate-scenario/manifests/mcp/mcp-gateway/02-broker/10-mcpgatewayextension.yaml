@@ -1,0 +1,59 @@
+# Fed Aura Capital: attach the MCP broker to the Gateway.
+#
+# Apply AFTER 01-operator/ is installed and the Gateway + AuthPolicy exist.
+# The hostnames below are cluster-specific; deploy-mcp-gateway.sh substitutes
+# CHANGE_ME_DOMAIN with `oc get ingresses.config/cluster -o jsonpath={.spec.domain}`.
+#
+# scopesSupported: do NOT put "groups" here.
+#
+#   This list is served verbatim at
+#   /.well-known/oauth-protected-resource/mcp, which is what the AuthPolicy's
+#   WWW-Authenticate header points clients at. A spec-compliant MCP client reads
+#   it and asks Keycloak for exactly those scopes - so advertising a scope the
+#   realm does not define makes every discovery-driven client fail with
+#
+#     400 {"error":"invalid_scope","error_description":"Invalid scopes: openid groups roles"}
+#
+#   A default RHBK realm has no "groups" client scope and no group-membership
+#   mapper (checked against the admin API on 2026-11-18: the realm's client
+#   scopes are acr, address, basic, email, kc-admin-api, microprofile-jwt,
+#   offline_access, organization, phone, profile, role_list, roles,
+#   saml_organization, service_account, web-origins). This cost real debugging
+#   time: the test UI shipped "openid groups roles" as its default precisely
+#   because it mirrored this metadata.
+#
+#   Nothing needs the claim anyway - the AuthPolicy only validates the JWT
+#   issuer and defines no authorization rules, so group membership is never
+#   consulted. If you ever do need groups, add a client scope plus an
+#   oidc-group-membership-mapper in Keycloak FIRST, then add it back here.
+#
+# privateHost is the ENVOY PROXY Service, not the `mcp-gateway` Service. The
+# latter selects the broker pod directly, which sits behind the enforcement
+# point - anything pointed at it gets unauthenticated access to every tool.
+---
+apiVersion: mcp.kuadrant.io/v1alpha1
+kind: MCPGatewayExtension
+metadata:
+  name: mcp-extension
+  namespace: mcp-gateway
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    namespace: mcp-gateway
+    sectionName: mcp
+  privateHost: mcp-gateway-openshift-default.mcp-gateway.svc.cluster.local:8080
+  httpRouteManagement: Enabled
+  backendPingIntervalSeconds: 60
+  urlElicitation: Disabled
+  oauthProtectedResource:
+    resourceName: "Fed Aura MCP Gateway"
+    resource: https://mcp.CHANGE_ME_DOMAIN/mcp
+    authorizationServers:
+      - https://sso.CHANGE_ME_DOMAIN/realms/keycloak
+    bearerMethodsSupported:
+      - header
+    scopesSupported:
+      - openid
+      - roles

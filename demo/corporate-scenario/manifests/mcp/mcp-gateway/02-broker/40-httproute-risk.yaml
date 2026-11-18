@@ -1,0 +1,37 @@
+# Routes risk-server.mcp.local to the risk server Service.
+#
+# Two things are load-bearing and easy to miss:
+#   - the label mcp-server: "true" is how the broker discovers the route. Without
+#     it the MCPServerRegistration stays unfulfilled.
+#   - the hostname must sit under the gateway's *.mcp.local listener suffix.
+#
+# This is internal addressing only; *.mcp.local is never resolved by DNS. The
+# broker reaches it through the gateway, and clients only ever see the federated
+# tools on mcp.<domain>/mcp under the risk_ prefix.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: risk-server-route
+  namespace: mcp-servers
+  labels:
+    mcp-server: "true"
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: mcp-gateway
+      namespace: mcp-gateway
+  hostnames:
+    - risk-server.mcp.local
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: mcp-risk-server
+          port: 8081
+          weight: 1

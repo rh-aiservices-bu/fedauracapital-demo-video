@@ -1,0 +1,59 @@
+# Dual-IdP authentication on the mcp listener.
+#
+# Two authenticators, so both audiences in the demo can reach the gateway:
+#   keycloak  - JWTs from the RHBK realm (the workshop users user1..user4)
+#   openshift - kubernetesTokenReview, i.e. `oc whoami -t`. This is how the Fed
+#               Aura demo users work at all: they live in an HTPasswd IdP and so
+#               have no Keycloak account.
+#
+# AUTHENTICATION ONLY. There is deliberately no `authorization` section, which
+# means every valid token gets the full tool list. Verified: user1 (realm role
+# user), admin (realm role admin) and an OpenShift token all return the same 8
+# tools. Do not read the token-claims panel in the test UI as evidence of tool
+# permissions - nothing consults those claims.
+#
+# The `when` predicate exempts /.well-known so unauthenticated clients can still
+# fetch the protected-resource metadata and discover where to get a token;
+# without it discovery 401s and a compliant client can never bootstrap.
+#
+# Note the scopes advertised in 10-mcpgatewayextension.yaml must be scopes the
+# realm actually defines - see the long comment there about "groups".
+---
+apiVersion: kuadrant.io/v1
+kind: AuthPolicy
+metadata:
+  name: mcp-auth-policy
+  namespace: mcp-gateway
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    sectionName: mcp
+  defaults:
+    strategy: atomic
+    when:
+      - predicate: "!request.path.contains('/.well-known')"
+    rules:
+      authentication:
+        keycloak:
+          priority: 0
+          jwt:
+            issuerUrl: https://sso.CHANGE_ME_DOMAIN/realms/keycloak
+        openshift:
+          priority: 1
+          kubernetesTokenReview:
+            audiences:
+              - https://kubernetes.default.svc
+      response:
+        unauthenticated:
+          code: 401
+          headers:
+            WWW-Authenticate:
+              value: Bearer resource_metadata=https://mcp.CHANGE_ME_DOMAIN/.well-known/oauth-protected-resource/mcp
+          body:
+            value: |
+              {
+                "error": "Unauthorized",
+                "message": "Authentication required. Use a Keycloak token from the realm advertised at /.well-known/oauth-protected-resource, or an OpenShift token (oc whoami -t)."
+              }

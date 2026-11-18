@@ -1,0 +1,29 @@
+# Exposes the gateway outside the cluster. Guide step 3.
+#
+# spec.to.name is the ENVOY PROXY Service for the openshift-default gateway
+# class: mcp-gateway-openshift-default. The guide says mcp-gateway-istio, which
+# does not exist here - and `mcp-gateway` (no suffix) is a different Service
+# altogether: it selects the BROKER pod directly, behind the enforcement point.
+# Pointing the Route there would expose every tool unauthenticated.
+#
+# Edge termination, so the Route holds the cert and Envoy stays plain HTTP on
+# 8080. That is also why the in-cluster address is http:// and not https://
+# (see the service note in ../../README.md).
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mcp-gateway
+  namespace: mcp-gateway
+spec:
+  host: mcp.CHANGE_ME_DOMAIN
+  to:
+    kind: Service
+    name: mcp-gateway-openshift-default
+    weight: 100
+  port:
+    targetPort: 8080
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  wildcardPolicy: None

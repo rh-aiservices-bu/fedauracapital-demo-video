@@ -1,0 +1,63 @@
+# Makes the gateway talk TLS + HTTP/2 to Authorino. Without this every request
+# to /mcp dies as a bare 500.
+#
+# Symptom, verified live: the gateway logs
+#   gRPC status code is not OK
+# and clients get "Internal Server Error." with no useful body. The AuthPolicy
+# shows Accepted=True and Enforced=True, so nothing in Kuadrant's status hints
+# at it.
+#
+# Cause: the Kuadrant-generated cluster for the auth service does not carry a
+# transport socket on this build, but authorino-authorino-authorization serves
+# gRPC over TLS on 50051. So the gateway opens a plaintext h2 connection to a
+# TLS port and the auth call fails closed.
+#
+# Fix: re-declare the cluster with an UpstreamTlsContext that trusts the
+# service-CA bundle already mounted in the proxy. priority -1 so it lands before
+# the generated patches.
+#
+# NOTE the namespace: authorino runs in kuadrant-system here. The upstream guide
+# assumes an Istio install and points at istio-system - one of three places that
+# assumption breaks on gatewayClassName: openshift-default.
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: mcp-gateway-authn-ssl
+  namespace: mcp-gateway
+spec:
+  priority: -1
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: mcp-gateway
+  configPatches:
+    - applyTo: CLUSTER
+      match:
+        cluster:
+          service: authorino-authorino-authorization.kuadrant-system.svc.cluster.local
+      patch:
+        operation: ADD
+        value:
+          name: kuadrant-auth-service
+          type: STRICT_DNS
+          lb_policy: ROUND_ROBIN
+          connect_timeout: 1s
+          http2_protocol_options: {}
+          load_assignment:
+            cluster_name: kuadrant-auth-service
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: authorino-authorino-authorization.kuadrant-system.svc.cluster.local
+                          port_value: 50051
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+              common_tls_context:
+                validation_context:
+                  trusted_ca:
+                    filename: /var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt

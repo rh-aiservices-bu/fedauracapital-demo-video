@@ -1,0 +1,14 @@
+# MCP Gateway is Tech Preview and ships as its OWN operator - it is not part of
+# RHCL. It works on RHCL 1.4 (confirmed on this demo cluster); it does not need
+# RHCL 1.5.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: mcp-gateway
+  namespace: mcp-gateway
+spec:
+  name: mcp-gateway
+  channel: preview
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic
