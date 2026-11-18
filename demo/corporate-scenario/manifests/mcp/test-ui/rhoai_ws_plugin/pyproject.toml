@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rhoai-mlflow-ws"
+version = "0.1.0"
+description = "Adds RHOAI's x-mlflow-workspace header to MLflow client requests"
+requires-python = ">=3.9"
+
+[project.entry-points."mlflow.request_header_provider"]
+rhoai_workspace = "rhoai_mlflow_ws:RHOAIWorkspaceHeaderProvider"
+
+[tool.setuptools]
+packages = ["rhoai_mlflow_ws"]

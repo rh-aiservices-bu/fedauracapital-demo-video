@@ -1,0 +1,39 @@
+# MCP Gateway Protocol Tester + MLflow tracing.
+#
+# Upstream: scripts/mcp-gateway-test-ui/Containerfile in the mcp-gateway-guide.
+# Changes:
+#   - mlflow>=3.11 and kubernetes, so MCP calls are traced into RHOAI's
+#     multi-tenant MLflow (MLFLOW_TRACKING_AUTH=kubernetes needs the kubernetes
+#     client package to do the in-cluster auth).
+#   - HOME and the XDG dirs point at /tmp: OpenShift runs this with an
+#     arbitrary UID under the restricted SCC, so $HOME is not writable and
+#     Streamlit fails on first write without it.
+FROM python:3.12-slim
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir \
+      streamlit==1.45.1 \
+      requests==2.32.3 \
+      'mlflow>=3.11' \
+      kubernetes
+
+COPY rhoai_ws_plugin/ /tmp/rhoai_ws_plugin/
+RUN pip install --no-cache-dir /tmp/rhoai_ws_plugin && rm -rf /tmp/rhoai_ws_plugin
+
+COPY mcp-gateway-ui.py .
+
+ENV HOME=/tmp \
+    XDG_CACHE_HOME=/tmp/.cache \
+    XDG_CONFIG_HOME=/tmp/.config \
+    MPLCONFIGDIR=/tmp/.matplotlib \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    STREAMLIT_SERVER_FILE_WATCHER_TYPE=none
+
+RUN chmod -R a+rX /app && mkdir -p /tmp/.streamlit && chmod -R a+rwX /tmp
+
+EXPOSE 8501
+
+ENTRYPOINT ["python", "-m", "streamlit", "run", "mcp-gateway-ui.py", \
+            "--server.address=0.0.0.0", "--server.port=8501", \
+            "--server.headless=true", "--"]
