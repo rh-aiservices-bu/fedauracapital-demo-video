@@ -1,0 +1,71 @@
+# Fed Aura Capital: the embedding model AutoRAG needs (external-models namespace)
+#
+# Why this file exists: MaaS on this build registers only CHAT models, and
+# /maas-api/v1/models returns no model_type field. The AutoRAG "Model
+# configuration" dialog therefore offers the SAME list under both "Foundation
+# models" and "Embedding models", so without a real embedder you end up picking
+# a chat model as the embedding model and the run dies at indexing time.
+#
+# apiFormat: openai-embeddings is the important part, and it is NOT in the CRD
+# docs - `oc explain externalmodel.spec.externalProviderRefs.apiFormat` lists
+# only "openai-chat" and "messages". The field is a free string though, and the
+# inference ext-proc does know the embeddings format: sending an /v1/embeddings
+# body to an apiFormat: openai-chat model fails with
+#
+#   500 ext_proc_error ... failed to handle request:
+#   unsupported format combination: openai-embeddings -> openai-chat
+#
+# which is what names the missing value. With the format matched, the gateway
+# serves embeddings for real (verified 2026-11-18 on ocp.7wzjt.sandbox2233:
+# POST /v1/embeddings model=bge-m3 -> 200, 1024 dims).
+#
+# The ExternalProvider (fedaura-cloud) and its Secret come from
+# models-cloud-external.yaml + setup-demo.sh - never commit the key.
+#
+# Two more steps are NOT in this file because admin-all-models is created
+# imperatively and is not repo-managed:
+#
+#   oc patch maassubscription admin-all-models -n models-as-a-service --type json \
+#     -p '[{"op":"add","path":"/spec/modelRefs/-","value":{"name":"bge-m3",
+#          "namespace":"external-models","tokenRateLimits":[
+#            {"limit":10000000,"window":"1h"},{"limit":1000000000,"window":"720h"}]}}]'
+#
+#   oc patch maasauthpolicy admin-all-models-access -n models-as-a-service --type json \
+#     -p '[{"op":"add","path":"/spec/modelRefs/-","value":{"name":"bge-m3",
+#          "namespace":"external-models"}}]'
+#
+# Without those the model is Ready but every caller gets 403.
+---
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: bge-m3
+  namespace: external-models
+spec:
+  modelName: bge-m3
+  externalProviderRefs:
+    - ref:
+        name: fedaura-cloud
+      # The upstream's tenancy-prefixed id; the bare slug 404s at its root /v1.
+      targetModel: publishers/prelude-maas/models/bge-m3
+      apiFormat: openai-embeddings
+      path: /v1/embeddings
+      weight: 1
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: bge-m3
+  namespace: external-models
+  # The dashboard reads the label from these ANNOTATIONS. ExternalModel has no
+  # spec.modelDetails field (oc apply warns "unknown field"), so this is the
+  # only place a friendly name can live - and it matters here, because the
+  # AutoRAG picker shows the same models under both tabs and the name is the
+  # only hint about which one is the embedder.
+  annotations:
+    openshift.io/display-name: "BGE-M3 Embeddings"
+    openshift.io/description: "Multilingual embedding model, 1024 dimensions - the Embedding model for AutoRAG"
+spec:
+  modelRef:
+    kind: ExternalModel
+    name: bge-m3
