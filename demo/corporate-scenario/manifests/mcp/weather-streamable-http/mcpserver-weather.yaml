@@ -1,0 +1,56 @@
+# Fed Aura Capital: weather MCP server that actually reaches Ready.
+#
+# The stock image (quay.io/rh-aiservices-bu/mcp-weather:0.1.0-amd64) only
+# speaks the legacy SSE transport, so RHOAI's MCPServer controller - which
+# validates an endpoint with a streamable-http `initialize` handshake - parks
+# it at:
+#   MCP endpoint is not serving a valid MCP protocol: calling "initialize":
+#   sending "initialize": failed to connect (session ID: ): session not found
+#
+# server.js (mounted here from a ConfigMap) implements the same getforecast
+# tool over streamable-http with zero npm dependencies, and the image already
+# carries node - so nothing new is pulled and the handshake succeeds.
+#
+# Apply with:  ./apply-weather-mcp.sh    (creates the ConfigMap, then this)
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: mcp-weather
+  namespace: lenora-dev
+  labels:
+    app.kubernetes.io/name: mcp-weather
+    app.kubernetes.io/component: mcp
+  annotations:
+    fedaura.io/note: >-
+      Stock image serves legacy SSE only; runs a streamable-http shim from
+      configmap/weather-mcp-src so the MCPServer handshake succeeds.
+    # These three are what the dashboard uses to show the MCP server name and
+    # registered version on the Deployments tab.
+    mcp.opendatahub.io/display-name: Weather Forecast
+    mcp.opendatahub.io/registry-server: com.redhat.aiservices/mcp-weather
+    mcp.opendatahub.io/registry-version: 1.1.0
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: quay.io/rh-aiservices-bu/mcp-weather:0.1.0-amd64
+  config:
+    port: 3001
+    path: /mcp
+    arguments:
+      - node
+      - /opt/mcp/server.js
+    env:
+      - name: PORT
+        value: "3001"
+      - name: MCP_PATH
+        value: /mcp
+    storage:
+      - path: /opt/mcp
+        permissions: ReadOnly
+        source:
+          type: ConfigMap
+          configMap:
+            name: weather-mcp-src
+  mcp:
+    stateless: true

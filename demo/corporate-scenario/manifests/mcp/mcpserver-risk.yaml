@@ -1,0 +1,33 @@
+# Fed Aura Capital: the mortgage risk MCP server.
+#
+# The image has no ENTRYPOINT (its Cmd is `uvicorn src.main:app`, the REST API),
+# so `arguments` MUST carry the full command or the pod dies with
+# CreateContainerError. That is also why the catalog entry sets
+# runtimeMetadata.defaultArgs - the Deploy dialog prefills these three args from
+# it, which is what makes deploy-from-catalog work.
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: mcp-risk-server
+  namespace: lenora-dev
+  labels:
+    app.kubernetes.io/name: mcp-risk-server
+    app.kubernetes.io/component: mcp
+  annotations:
+    # These three make the Deployments tab show a display name and the linked
+    # registry version instead of "-".
+    mcp.opendatahub.io/display-name: MCP Risk Server
+    mcp.opendatahub.io/registry-server: io.fedauracapital/risk-server
+    mcp.opendatahub.io/registry-version: 1.0.0
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: quay.io/rh-ai-quickstart/mortgage-ai-api:latest
+  config:
+    port: 8081
+    path: /mcp
+    arguments:
+      - python
+      - -m
+      - src.mcp_server

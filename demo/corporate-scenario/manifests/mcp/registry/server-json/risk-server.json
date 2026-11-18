@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.fedauracapital/risk-server",
+  "description": "Underwriting risk tools for mortgage applications, federated through the Red Hat AI MCP Gateway under the risk_ prefix.",
+  "version": "1.0.0",
+  "title": "Mortgage Risk Assessment",
+  "websiteUrl": "https://github.com/rh-ai-quickstart/mortgage-ai",
+  "repository": {
+    "url": "https://github.com/rh-ai-quickstart/mortgage-ai",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "quay.io/rh-ai-quickstart/mortgage-ai-api:latest",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://localhost:8081/mcp"
+      },
+      "runtimeHint": "docker",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "python"
+        },
+        {
+          "type": "positional",
+          "value": "-m"
+        },
+        {
+          "type": "positional",
+          "value": "src.mcp_server"
+        }
+      ]
+    }
+  ]
+}

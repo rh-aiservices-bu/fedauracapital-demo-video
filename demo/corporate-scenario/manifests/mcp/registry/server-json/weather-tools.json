@@ -1,0 +1,28 @@
+[
+  {
+    "name": "getforecast",
+    "title": null,
+    "description": "Get a real-time weather forecast for a location from latitude and longitude (US only)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "latitude": {
+          "type": "string",
+          "description": "Latitude of the location"
+        },
+        "longitude": {
+          "type": "string",
+          "description": "Longitude of the location"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ]
+    },
+    "outputSchema": null,
+    "annotations": null,
+    "icons": null,
+    "execution": null
+  }
+]
