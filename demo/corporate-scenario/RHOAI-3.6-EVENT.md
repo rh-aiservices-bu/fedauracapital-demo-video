@@ -155,6 +155,75 @@ written here because it was never tested and the broker also serves gRPC on
 the TSDB is still an `emptyDir`, so every restart loses all history. A
 `volumeClaimTemplate` is the real fix.
 
+## Do not scale odh-notebook-controller-manager up (RHOAIENG-104015)
+
+`odh-notebook-controller-manager` is deliberately kept at **0 replicas**. That is
+workaround 1 from RHOAIENG-104015: on RHOAI 3.6 the per-workbench HTTPRoute
+`nb-<ns>-<name>` is created with no `spec.hostnames`, while `rhods-dashboard` has
+one, so the two land in different Envoy virtual hosts and `/notebook/<ns>/<name>`
+is only ever matched against the dashboard's `PathPrefix /`. The browser shows
+the dashboard's own "We can't find that page" while the workbench is perfectly
+healthy. The fix is to put the hostname on the `nb-*` routes, and the controller
+reverts that in ~20s unless it is paused.
+
+Scaling it up therefore breaks every workbench URL. Confirmed the hard way on
+2026-11-18 while bumping the workbench image.
+
+The cost of leaving it at 0: workbench lifecycle does not reconcile - start,
+stop and image changes do nothing. So any workbench change is a four-step loop:
+
+```bash
+# 1. let the controller run so the Notebook write is admitted
+oc scale deploy/odh-notebook-controller-manager -n redhat-ods-applications --replicas=1
+# 2. make the change (the mutating webhook is failurePolicy: Fail, so this is
+#    rejected outright while the controller is at 0 - including the dashboard's
+#    own "Update to the latest version" button)
+# 3. pause it again
+oc scale deploy/odh-notebook-controller-manager -n redhat-ods-applications --replicas=0
+# 4. re-apply the hostnames it just wiped
+H=$(oc get route data-science-gateway -n openshift-ingress -o jsonpath='{.spec.host}')
+for r in $(oc get httproute -n redhat-ods-applications -o name | grep '/nb-'); do
+  oc patch $r -n redhat-ods-applications --type=merge -p "{\"spec\":{\"hostnames\":[\"$H\"]}}"
+done
+```
+
+Verify by which upstream serves the path, not by the HTTP code - unauthenticated
+curl gets a 302 either way:
+
+```bash
+oc logs -n openshift-ingress <data-science-gateway-pod> -c istio-proxy | grep /notebook/
+# good: upstream ...-kube-rbac-proxy.<ns>.svc     bad: upstream rhods-dashboard...
+```
+
+Workaround 2 in the ticket (drop `spec.hostnames` from `rhods-dashboard`) is NOT
+available on this cluster: `maas-consumer-portal` now carries the hostname too,
+so removing the dashboard's would re-trigger RHOAIENG-101883 and 404 the
+dashboard instead. The ticket records that route as having no hostname, so this
+is a change since it was filed.
+
+While it is paused the `Workbenches` CR reports `Degraded=True` with
+"deployment odh-notebook-controller-manager is scaled to zero". That is expected,
+not a second fault.
+
+## Workbench image
+
+The Lenora workbench runs `code-server-notebook:3.6` (code-server 4.122.1).
+Bumping the tag alone is not enough to clear the dashboard's "Deprecated" badge:
+`notebooks.opendatahub.io/last-image-version-git-commit-selection` must also match
+the tag's `opendatahub.io/notebook-build-commit` (3.6 = `473b65d`), because that
+is what `getImageStatus` compares.
+
+Two things to know before changing it again:
+
+- Patch the container with a **JSON** patch, not `--type merge`. A merge patch
+  replaces the whole `containers` array; the controller re-injects its own mounts
+  and env but NOT the user-defined PVC mount, so `/opt/app-root/src` silently
+  disappears and the workbench comes up with an empty home.
+- The PVC tooling survives an image change because `$HOME/bin` is the second
+  entry of the image's default PATH. Verified on 3.6: openshell CLI resolves,
+  its gateway registration persists, Zoo Code 3.94.0 and OpenCode are still in
+  place.
+
 ## Credentials
 
 Nothing secret is in this repo, and nothing secret should be added to it. The

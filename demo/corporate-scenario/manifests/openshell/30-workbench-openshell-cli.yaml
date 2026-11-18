@@ -52,7 +52,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: install-openshell
-          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.5
+          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.6
           env:
             # Kept in step with OPENSHELL_CLI_VERSION in setup-openshell.sh.
             # The gateway (Helm chart) and the CLI are released together from
