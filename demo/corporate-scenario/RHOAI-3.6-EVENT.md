@@ -51,8 +51,9 @@ pipeline error says `ephemeral-storage`, nothing about Prometheus.
 - Test UI in `lenora-dev` with MLflow spans landing in the `mcp-gateway`
   experiment.
 - All nine `02-broker/` manifests are `oc diff`-clean against the cluster.
-- All four `showroom-userdata` ConfigMaps carry the **current** qwen key (an
-  earlier note in this effort said they were stale - they are not).
+- All four `showroom-userdata` ConfigMaps are **in sync** with the qwen provider
+  secret. See the open item below though: that key is now revoked upstream, so
+  "in sync" currently means "all 21 copies are equally dead".
 
 ## Still open
 
@@ -77,6 +78,52 @@ oc delete maassubscription qwen3-235b-a22b-free qwen3-235b-a22b-premium \
 ```
 
 Left undone deliberately rather than deleted as a side effect of a commit.
+
+**The qwen3 upstream key is revoked (2026-11-18).** The upstream LiteLLM proxy
+rejects it with
+
+```
+401 token_not_found_in_db - Invalid proxy server token passed.
+Received API Key = sk-...ht0g ... Unable to find token in cache or
+`LiteLLM_VerificationTokenTable`
+```
+
+Reproduced straight against `https://maas-rhdp.apps.maas.redhatworkshops.io/v1/models`
+with no gateway involved, so nothing on this cluster is at fault - the token is
+simply gone from the upstream's database (revoked, or the proxy's DB was reset).
+The upstream itself is healthy (`/health/liveliness` 200) and every other model
+still answers 200 through the gateway: `claude-opus-5-1`, `gemini-3-pro`,
+`terra-large-context`, `bge-m3`.
+
+Two traps that come with it:
+
+- **The CRs still report `Ready=True`.** `ExternalModel` and `MaaSModelRef`
+  readiness checks reachability, not authentication, so the dashboard shows
+  qwen3 as healthy while every call fails. Do not trust the green status here.
+- **Through the gateway the failure is a 60s hang, not a clean 401.** The
+  dashboard playground gets the 401 propagated in ~260ms, but a direct
+  `curl` to `/v1/chat/completions` sits for ~60s and ends in
+  `401 DC downstream_remote_disconnect` with no body. Budget for the pause if
+  you demo it before rotating.
+
+Rotating means **21 locations**, which must move together or the workspaces
+disagree with the gateway:
+
+| Where | Count |
+|-------|-------|
+| `external-models/qwen3-235b-a22b-api-key` (the provider secret) | 1 |
+| secrets in `wksp-user1`..`user4` | 4 each = 16 |
+| `showroom-userdata` ConfigMap (`user_data.yml`) in `showroom-7wzjt-user1`..`user4` | 4 |
+
+The provider secret is the one that unblocks inference:
+
+```bash
+oc create secret generic qwen3-235b-a22b-api-key -n external-models \
+  --from-literal=api-key='<NEW_KEY>' --dry-run=client -o yaml | oc apply -f -
+# keep the labels the controller needs
+oc label secret qwen3-235b-a22b-api-key -n external-models --overwrite \
+  inference.llm-d.ai/ipp-managed=true inference.networking.k8s.io/bbr-managed=true
+```
 
 **`admin-all-models` is not repo-managed.** The subscription and its
 `admin-all-models-access` AuthPolicy exist only on the cluster, so the two
