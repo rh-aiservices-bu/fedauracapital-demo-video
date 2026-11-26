@@ -178,9 +178,30 @@ oc apply -f "${M}/25-workbench-rbac.yaml" >/dev/null
 
 # --- openshell CLI onto the workbench PVC ---
 
+# The CLI Job mounts the workbench's PVC to drop the binary on it. Two things
+# have to be resolved from the live cluster first, or the Job never starts:
+#
+#  1. The image tag. A tag pinned in the manifest (3.6) does not exist on a 3.5
+#     cluster, so the pull fails. Use the ImageStream's recommended tag.
+#  2. The NODE. The PVC is ReadWriteOnce on block storage (gp3-csi here, and
+#     there is no RWX class), so it can only attach to one node at a time and
+#     the workbench pod already holds it. On a single-node cluster this is moot,
+#     which is the assumption the manifest was written under - on a multi-node
+#     cluster the Job lands elsewhere and sits in
+#     "FailedAttachVolume ... Volume is already used by pod(s) lenora-workbench-0"
+#     until the 300s wait gives up. Pin the Job to the workbench's own node.
+WB_NODE=$(oc get pod "$WORKBENCH_POD" -n "$NS" -o jsonpath='{.spec.nodeName}' 2>/dev/null)
+CLI_TAG=${CLI_TAG:-$(oc get imagestream code-server-notebook -n redhat-ods-applications -o json 2>/dev/null \
+  | jq -r '[.spec.tags[]? | select(.annotations["opendatahub.io/workbench-image-recommended"]=="true") | .name] | last // empty')}
 say "Installing the openshell CLI into the workbench"
+say "  image tag ${CLI_TAG:-<manifest default>}, pinned to node ${WB_NODE:-<any>} (RWO PVC)"
 oc delete job lenora-openshell-cli -n "$NS" --ignore-not-found >/dev/null 2>&1
-oc apply -f "${M}/30-workbench-openshell-cli.yaml" >/dev/null
+{ sed -e "s|code-server-notebook:3\.6|code-server-notebook:${CLI_TAG:-3.6}|g" \
+      "${M}/30-workbench-openshell-cli.yaml"; } \
+  | { if [ -n "$WB_NODE" ]; then \
+        sed -e "s|^      restartPolicy: Never|      nodeSelector:\n        kubernetes.io/hostname: ${WB_NODE}\n      restartPolicy: Never|"; \
+      else cat; fi; } \
+  | oc apply -f - >/dev/null
 oc wait --for=condition=complete job/lenora-openshell-cli -n "$NS" --timeout=300s >/dev/null \
   || die "the openshell CLI install Job did not complete - check: oc logs -n ${NS} job/lenora-openshell-cli"
 say "  $(oc logs -n "$NS" job/lenora-openshell-cli 2>/dev/null | grep -E 'installed|already present' | head -1)"

@@ -69,10 +69,36 @@ command -v jq >/dev/null || { echo "jq not found"; exit 1; }
 oc whoami >/dev/null 2>&1 || { echo "not logged in to a cluster"; exit 1; }
 
 echo "==> Checking existing setup"
-if ! oc get maasmodelref facebook-opt-125m-simulated -n llm >/dev/null 2>&1; then
-  echo "ERROR: facebook-opt-125m-simulated MaaSModelRef not found in namespace llm."
-  echo "Run setup-maas.sh --model simulator first."
+# This used to gate on the base guide's sample model
+# (maasmodelref facebook-opt-125m-simulated -n llm) as a proxy for "setup-maas.sh
+# has run". That proxy is wrong on a cluster where MaaS was installed by the
+# workshop GitOps (ArgoCD apps admin-maas / admin-maas-install) instead of by
+# setup-maas.sh: MaaS is fully up but that one sample model never exists, and the
+# demo does not need it - the only thing done with it below is deleting its
+# shipped auth policy, which is already --ignore-not-found.
+#
+# So check what the demo actually requires: the MaaS gateway and a reachable
+# maas-api. Verified against m887p/sandbox2707 (RHOAI 3.5.4, GitOps-installed
+# MaaS) on 2026-11-26.
+if ! oc get gateway maas-default-gateway -n openshift-ingress >/dev/null 2>&1; then
+  echo "ERROR: Gateway maas-default-gateway not found in openshift-ingress."
+  echo "MaaS is not installed. Run setup-maas.sh (or let the workshop GitOps install it) first."
   exit 1
+fi
+if ! oc get crd maasmodelrefs.maas.opendatahub.io >/dev/null 2>&1; then
+  echo "ERROR: MaaSModelRef CRD missing - the MaaS operator is not installed."
+  exit 1
+fi
+_MAAS_DOMAIN=$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}' 2>/dev/null)
+_MAAS_CODE=$(curl -sk --max-time 20 -o /dev/null -w '%{http_code}' \
+  -H "Authorization: Bearer $(oc whoami -t 2>/dev/null)" \
+  "https://maas.${_MAAS_DOMAIN}/maas-api/v1/models" 2>/dev/null)
+if [ "$_MAAS_CODE" != "200" ]; then
+  echo "WARNING: maas-api answered ${_MAAS_CODE:-no response} (expected 200) at https://maas.${_MAAS_DOMAIN}/maas-api/v1/models"
+  echo "         Continuing, but model listing and key minting may not work."
+  echo "         If it 503s with an empty body, see ./gateway-wasm-watchdog.sh"
+else
+  echo "==>   MaaS core reachable (maas-api 200)"
 fi
 
 PHASE=$(oc get maasmodelref facebook-opt-125m-simulated -n llm -o jsonpath='{.status.phase}' 2>/dev/null || echo "unknown")
@@ -279,7 +305,26 @@ oc apply -f "${DIR}/manifests/lenora/20-rolebinding.yaml"
 # seed ConfigMap before the workbench file - the lenora-seed Job (10-workbench.yaml)
 # mounts it; a single oc apply of the directory orders by filename and works too
 oc apply -f "${DIR}/manifests/lenora/30-seed.yaml"
-oc apply -f "${DIR}/manifests/lenora/10-workbench.yaml"
+# The workbench image tag must EXIST on this cluster's ImageStream. A tag pinned
+# in the manifest breaks whenever the demo runs on a different RHOAI minor (3.5
+# ships 2025.1/2025.2/3.4/3.5; 3.6 adds 3.6), and the dashboard also shows
+# "Deprecated" unless the git-commit annotation matches that tag's
+# opendatahub.io/notebook-build-commit. So resolve both from the cluster, taking
+# the tag marked workbench-image-recommended, and fall back to the manifest's
+# own values if the ImageStream cannot be read.
+WB_TAG=${WB_TAG:-$(oc get imagestream code-server-notebook -n redhat-ods-applications -o json 2>/dev/null \
+  | jq -r '[.spec.tags[]? | select(.annotations["opendatahub.io/workbench-image-recommended"]=="true") | .name] | last // empty')}
+WB_COMMIT=${WB_COMMIT:-$(oc get imagestream code-server-notebook -n redhat-ods-applications -o json 2>/dev/null \
+  | jq -r --arg t "$WB_TAG" '[.spec.tags[]? | select(.name==$t) | .annotations["opendatahub.io/notebook-build-commit"]] | last // empty')}
+if [ -n "$WB_TAG" ] && [ -n "$WB_COMMIT" ]; then
+  echo "==>   workbench image: code-server-notebook:${WB_TAG} (build commit ${WB_COMMIT})"
+  sed -e "s|code-server-notebook:3\.6|code-server-notebook:${WB_TAG}|g" \
+      -e "s|last-image-version-git-commit-selection: \"473b65d\"|last-image-version-git-commit-selection: \"${WB_COMMIT}\"|" \
+      "${DIR}/manifests/lenora/10-workbench.yaml" | oc apply -f -
+else
+  echo "==>   WARNING: could not resolve a recommended workbench tag - applying the manifest as-is"
+  oc apply -f "${DIR}/manifests/lenora/10-workbench.yaml"
+fi
 
 echo "==> Waiting for the Lenora workbench to be ready (up to 10 min)..."
 if oc get pod lenora-workbench-0 -n lenora-dev -o jsonpath='{.status.phase}' 2>/dev/null | grep -qx "Running" \
