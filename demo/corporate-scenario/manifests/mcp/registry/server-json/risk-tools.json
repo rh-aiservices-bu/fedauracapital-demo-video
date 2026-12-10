@@ -1,0 +1,80 @@
+[
+  {
+    "name": "risk_calculate_dti",
+    "title": null,
+    "description": "Calculate Debt-to-Income ratio and risk rating",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": null,
+    "annotations": null,
+    "icons": null,
+    "execution": null
+  },
+  {
+    "name": "risk_calculate_ltv",
+    "title": null,
+    "description": "Calculate Loan-to-Value ratio and risk rating",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": null,
+    "annotations": null,
+    "icons": null,
+    "execution": null
+  },
+  {
+    "name": "risk_evaluate_credit_risk",
+    "title": null,
+    "description": "Evaluate credit risk from a credit score",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": null,
+    "annotations": null,
+    "icons": null,
+    "execution": null
+  },
+  {
+    "name": "risk_assess_income_stability",
+    "title": null,
+    "description": "Assess income stability from borrower employment statuses",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": null,
+    "annotations": null,
+    "icons": null,
+    "execution": null
+  },
+  {
+    "name": "risk_assess_asset_sufficiency",
+    "title": null,
+    "description": "Assess asset sufficiency as a percentage of loan amount",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": null,
+    "annotations": null,
+    "icons": null,
+    "execution": null
+  },
+  {
+    "name": "risk_generate_risk_recommendation",
+    "title": null,
+    "description": "Generate a preliminary underwriting recommendation from all risk signals",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": null,
+    "annotations": null,
+    "icons": null,
+    "execution": null
+  }
+]

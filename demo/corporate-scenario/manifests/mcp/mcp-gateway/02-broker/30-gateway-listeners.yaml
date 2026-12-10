@@ -1,0 +1,40 @@
+# The Gateway the broker and the AuthPolicy both attach to.
+#
+# gatewayClassName is openshift-default, NOT istio. This bit us three separate
+# times (the Route's spec.to.name, the auth-SSL EnvoyFilter namespace, and the
+# broker's privateHost) because the upstream guide is written against an Istio
+# gateway. With openshift-default the Envoy proxy Service is
+# mcp-gateway-openshift-default in this namespace.
+#
+# Both listeners are plain HTTP on 8080 - TLS is terminated at the edge by the
+# OpenShift Route (see 90-route.yaml), so Envoy itself never speaks TLS here.
+#
+# The *.mcp.local listener is what federated servers hang off: a registered
+# server's HTTPRoute needs a hostname under that suffix plus the label
+# mcp-server: "true".
+#
+# allowedRoutes.namespaces.from: All matters - the risk server's HTTPRoute lives
+# in mcp-servers, not here, so same-namespace (the default) would not match it.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mcp-gateway
+  namespace: mcp-gateway
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: mcp
+      port: 8080
+      protocol: HTTP
+      hostname: mcp.CHANGE_ME_DOMAIN
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: mcps
+      port: 8080
+      protocol: HTTP
+      hostname: "*.mcp.local"
+      allowedRoutes:
+        namespaces:
+          from: All

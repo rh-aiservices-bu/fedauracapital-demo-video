@@ -294,6 +294,32 @@ host-level allowlist could express neither. Use `exec --tty` rather than
 `sandbox connect`; the add-on README explains why a wedged `connect` cannot be
 cleared without deleting the sandbox.
 
+## MCP servers, catalog, registry and gateway (optional add-on)
+
+Two MCP servers in `lenora-dev` - the mortgage risk server (6 tools) and a
+weather server (1 tool) - listed in a custom catalog source, registered in the
+MCP registry, and optionally fronted by the MCP Gateway. Full detail, including
+why the weather server needs a streamable-http shim, in
+[manifests/mcp/README.md](manifests/mcp/README.md).
+
+| stage | what it gives you |
+|---|---|
+| deployment | `MCPServer` CRs, both reporting Ready |
+| catalog | both servers in AI hub > MCP servers > Catalog, with the runtime args the Deploy dialog prefills |
+| registry | registry entries + versions; an access endpoint is what makes a server show up in the playground |
+| gateway | one broker in front of the servers (Tech Preview, its own operator, works on RHCL 1.4) |
+
+```bash
+./setup-mcp.sh                    # deployment + catalog + registry
+./setup-mcp.sh --with-gateway     # also install the MCP Gateway operator
+./setup-mcp.sh --only registry    # one stage at a time
+```
+
+The RHOAI MCPServer controller only reports Ready after a streamable-http
+`initialize` handshake succeeds, so a server that speaks legacy SSE stays red no
+matter what `path` you give it - that is the one thing worth knowing before the
+shoot.
+
 ## Talk track
 
 1. **Start with the CIO's problem.** 80,000 people, seven divisions. Last
@@ -459,6 +485,7 @@ demo/corporate-scenario/
   warmup-cloud-quota.sh  # burn a cloud model's hourly quota for a real 429
   verify-fa-cap.sh       # automated verification (63 tests)
   cleanup-demo.sh        # tear down all demo resources
+  setup-mcp.sh           # MCP add-on: server deployments, custom catalog, registry, gateway
   setup-openshell.sh     # OpenShell add-on: operator, gateway, 2 sandboxed OpenCode agents
   verify-openshell.sh    # OpenShell add-on verification (36 tests)
   cleanup-openshell.sh   # unwind the OpenShell add-on (leaves the rest of the demo alone)
@@ -477,6 +504,22 @@ demo/corporate-scenario/
       10-workbench.yaml      # Notebook CR + PVC
       20-rolebinding.yaml    # dev edit / prod view-only RoleBindings
       30-seed.yaml           # starter-seed Job (Zoo Code + OpenCode)
+    mcp/                     # MCP add-on - see manifests/mcp/README.md
+      README.md              # the four MCP pieces: deployment, catalog, registry, gateway
+      fedaura-mcp-servers-catalog.yaml  # custom catalog source: risk server + weather
+      apply-mcp-catalog.sh   # register that source in cm/mcp-catalog-sources
+      mcpserver-risk.yaml    # risk MCPServer (arguments are mandatory: image has no ENTRYPOINT)
+      weather-streamable-http/  # weather over streamable-http so it can reach Ready
+        server.js            # zero-dependency shim, same getforecast tool over NWS
+        mcpserver-weather.yaml  # MCPServer mounting the shim from a ConfigMap
+        apply-weather-mcp.sh    # ConfigMap + CR, waits for the handshake
+      registry/
+        register-mcp-servers.sh  # MLflow registry: servers, versions, tools, status
+        server-json/         # payloads generated from the catalog file
+      mcp-gateway/
+        deploy-mcp-gateway.sh  # install the TP operator, then apply 02-broker/
+        01-operator/         # namespace, OperatorGroup, Subscription (channel preview)
+        02-broker/           # drop the guide's broker manifests here
     openshell/               # agent-sandboxing add-on - see manifests/openshell/README.md
       README.md              # the OpenShell beat: two agents, one policy difference
       00-operator.yaml       # Agent Sandbox operator Subscription

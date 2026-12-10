@@ -1,0 +1,44 @@
+# Cap the cluster-monitoring TSDB so Prometheus cannot fill a node's disk.
+#
+# Not demo content - a cluster prerequisite. Apply it on any cluster this demo
+# runs on for more than a few days.
+#
+# What happened without it (2026-11-18, ocp.7wzjt.sandbox2233):
+#
+# OpenShift cluster monitoring ships with no spec.storage, so prometheus-k8s
+# keeps its TSDB in an emptyDir on the NODE's disk, and the default retention is
+# 15d with no size cap. After ~13 days each of the two replicas had grown to 47G.
+# On a 100G node that left under 15G free, which is below the kubelet's
+# ephemeral-storage eviction threshold, and the node went DiskPressure=True.
+#
+# The eviction cascade took out pods across the whole demo: the AutoRAG pipeline
+# run (killed in its first step, publish-component-stage-map), pgvector in
+# wksp-user2 and wksp-user3, nemo-guardrails, mariadb-dspa, ds-pipeline-dspa,
+# model-catalog and usage-query-frontend. The failure looks nothing like a disk
+# problem from inside the dashboard - you just get a failed pipeline with
+#
+#   The node was low on resource: ephemeral-storage
+#
+# buried in the workflow node message.
+#
+# retentionSize is the setting that actually protects the node; retention alone
+# does not, because 7d of metrics on a busy cluster can still be tens of GB.
+# 15GiB per replica is roughly 4 days here and leaves ~65G free on the node.
+#
+# CAVEAT: applying this restarts the Prometheus pods, and because the TSDB lives
+# in an emptyDir the existing history is DISCARDED - metrics start from zero.
+# Do it before a demo, not during one. If the demo needs long history, give
+# cluster monitoring a real PVC via prometheusK8s.volumeClaimTemplate instead;
+# that fixes the root cause rather than capping the symptom.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-monitoring-config
+  namespace: openshift-monitoring
+data:
+  config.yaml: |
+    enableUserWorkload: true
+    prometheusK8s:
+      retention: 7d
+      retentionSize: 15GiB

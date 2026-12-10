@@ -1,0 +1,264 @@
+source: Fed Aura Capital MCP
+mcp_servers:
+  - name: io.fedauracapital/risk-server
+    display_name: Mortgage Risk Assessment
+    provider: Fed Aura Capital
+    license: Apache-2.0
+    license_link: https://www.apache.org/licenses/LICENSE-2.0
+    description: Underwriting risk tools for mortgage applications. Calculates DTI and LTV ratios, evaluates credit risk, assesses income stability and asset sufficiency, and produces a preliminary underwriting recommendation.
+    readme: |-
+      # Mortgage Risk Assessment MCP Server
+
+      Fed Aura Capital's underwriting toolkit, exposed over the Model Context
+      Protocol so an agent can reason about a loan application with the same
+      calculations the credit team uses.
+
+      ## Tools
+      - risk_calculate_dti - Debt-to-Income ratio and risk rating
+      - risk_calculate_ltv - Loan-to-Value ratio and risk rating
+      - risk_evaluate_credit_risk - risk band from a credit score
+      - risk_assess_income_stability - stability from employment history
+      - risk_assess_asset_sufficiency - reserves as a percentage of loan amount
+      - risk_generate_risk_recommendation - preliminary underwriting recommendation
+
+      ## Governance
+      Served through the Red Hat AI MCP Gateway, so every tool call crosses one
+      broker where authentication, authorization and tool-level policy apply.
+      Tools are federated under the `risk_` prefix.
+
+      ## Data handling
+      Read-only calculations. The server holds no application data between
+      calls and writes nothing back to the loan systems.
+
+      ## Prerequisites
+      - OpenShift with the MCP Gateway (Tech Preview in RHCL 1.4)
+      - No database or external credentials required in MCP mode
+    version: 1.0.0
+    lastUpdateTimeSinceEpoch: '1794856761000'
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIiBmaWxsPSJub25lIj48cG9seWdvbiBwb2ludHM9IjE2LDMgMjksMTQgMywxNCIgZmlsbD0iI0NDMDAwMCIvPjxyZWN0IHg9IjYiIHk9IjE0IiB3aWR0aD0iMjAiIGhlaWdodD0iMTUiIGZpbGw9IiNDQzAwMDAiIG9wYWNpdHk9IjAuODUiLz48cmVjdCB4PSIxMyIgeT0iMjEiIHdpZHRoPSI2IiBoZWlnaHQ9IjgiIHJ4PSIxIiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC45Ii8+PHJlY3QgeD0iOCIgeT0iMTciIHdpZHRoPSI0IiBoZWlnaHQ9IjMiIHJ4PSIwLjUiIGZpbGw9IndoaXRlIiBvcGFjaXR5PSIwLjkiLz48cmVjdCB4PSIyMCIgeT0iMTciIHdpZHRoPSI0IiBoZWlnaHQ9IjMiIHJ4PSIwLjUiIGZpbGw9IndoaXRlIiBvcGFjaXR5PSIwLjkiLz48L3N2Zz4K
+    transports:
+      - http
+    documentationUrl: https://github.com/rh-ai-quickstart/mortgage-ai
+    repositoryUrl: https://github.com/rh-ai-quickstart/mortgage-ai
+    deploymentMode: local
+    tags:
+      - mortgage
+      - risk
+      - underwriting
+      - finance
+      - fedaura
+    tools:
+      - name: risk_calculate_dti
+        description: Calculate Debt-to-Income ratio and risk rating
+        accessType: read_only
+        parameters: []
+      - name: risk_calculate_ltv
+        description: Calculate Loan-to-Value ratio and risk rating
+        accessType: read_only
+        parameters: []
+      - name: risk_evaluate_credit_risk
+        description: Evaluate credit risk from a credit score
+        accessType: read_only
+        parameters: []
+      - name: risk_assess_income_stability
+        description: Assess income stability from borrower employment statuses
+        accessType: read_only
+        parameters: []
+      - name: risk_assess_asset_sufficiency
+        description: Assess asset sufficiency as a percentage of loan amount
+        accessType: read_only
+        parameters: []
+      - name: risk_generate_risk_recommendation
+        description: Generate a preliminary underwriting recommendation from all risk signals
+        accessType: read_only
+        parameters: []
+    securityIndicators:
+      readOnlyTools: true
+      secureEndpoint: true
+      verifiedSource: true
+    customProperties:
+      architecture:
+        metadataType: MetadataStringValue
+        string_value: '["amd64"]'
+      supportTier:
+        metadataType: MetadataStringValue
+        string_value: communitySupported
+    artifacts:
+      - uri: oci://quay.io/rh-ai-quickstart/mortgage-ai-api:latest
+        createTimeSinceEpoch: '1794856761000'
+        lastUpdateTimeSinceEpoch: '1794856761000'
+    runtimeMetadata:
+      defaultArgs:
+        - python
+        - -m
+        - src.mcp_server
+      defaultPort: 8081
+      recommendedResources:
+        minimal:
+          cpu: 250m
+          memory: 512Mi
+        recommended:
+          cpu: 500m
+          memory: 1Gi
+    server_json:
+      $schema: https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
+      name: io.fedauracapital/risk-server
+      description: Underwriting risk tools for mortgage applications, federated through the Red Hat AI MCP Gateway under the risk_ prefix.
+      version: 1.0.0
+      title: Mortgage Risk Assessment
+      websiteUrl: https://github.com/rh-ai-quickstart/mortgage-ai
+      repository:
+        url: https://github.com/rh-ai-quickstart/mortgage-ai
+        source: github
+      packages:
+        - registryType: oci
+          identifier: quay.io/rh-ai-quickstart/mortgage-ai-api:latest
+          transport:
+            type: streamable-http
+            url: http://localhost:8081/mcp
+          runtimeHint: docker
+          packageArguments:
+            - type: positional
+              value: python
+            - type: positional
+              value: -m
+            - type: positional
+              value: src.mcp_server
+  - name: com.redhat.aiservices/mcp-weather
+    display_name: Weather Forecast
+    provider: Red Hat AI Services BU
+    license: ISC
+    license_link: https://opensource.org/license/isc-license-txt
+    description: Real-time weather forecast lookups by latitude and longitude, read straight from the US National Weather Service API. One read-only tool, no API key needed. US locations only. Served over streamable-http.
+    readme: |-
+      # Weather Forecast MCP Server
+
+      A small Node.js MCP server that turns a pair of coordinates into a
+      multi-period forecast. Used next to the risk tools so an agent reasoning
+      about a property can also look at the weather over it.
+
+      ## Tools
+      - getforecast - takes `latitude` and `longitude` (both strings, both
+        required) and returns the forecast periods for that grid point:
+        name, temperature, wind and a short forecast for each.
+
+      ## Where the data comes from
+      Calls the US National Weather Service directly (`api.weather.gov`), so
+      **only US coordinates resolve**. Anything outside NWS coverage comes back
+      as a plain "this location may not be supported" message rather than an
+      error. No API key and no account are involved.
+
+      ## Transport: streamable-http (via a shim)
+      The stock image speaks the LEGACY SSE transport only - `GET /sse` opens
+      the stream, `POST /message` carries messages. RHOAI's MCPServer
+      controller validates an endpoint with a streamable-http handshake (it
+      POSTs `initialize` to the endpoint URL), so the stock image can never go
+      Ready:
+
+          MCP endpoint is not serving a valid MCP protocol: calling
+          "initialize": failed to connect (session ID: ): session not found
+
+      So this entry runs a small streamable-http server instead - same tool,
+      same NWS source, same output - mounted into the stock image from a
+      ConfigMap, with no npm dependencies (node:http plus global fetch):
+
+          config:
+            port: 3001
+            path: /mcp
+            arguments: [node, /opt/mcp/server.js]
+            storage:
+              - path: /opt/mcp
+                permissions: ReadOnly
+                source:
+                  type: ConfigMap
+                  configMap:
+                    name: weather-mcp-src
+
+      Create that ConfigMap before deploying (see
+      manifests/mcp/weather-streamable-http/ in the demo repo). With it, the
+      server answers initialize/tools/list/tools/call over streamable-http and
+      the MCPServer goes Ready, which also makes it federatable through the MCP
+      Gateway broker.
+
+      ## Environment
+      Reads `PORT` and nothing else (default 3001). The `WEATHER_API_KEY`,
+      `WEATHER_PROVIDER`, `WEATHER_CACHE_TTL` and `WEATHER_DEMO_MODE` variables
+      that commonly appear in deployment manifests for this image are not read
+      by it - they are leftovers and have no effect.
+
+      ## Prerequisites
+      - Egress to `api.weather.gov` from the pod
+      - An SSE-capable MCP client
+    version: 1.1.0
+    lastUpdateTimeSinceEpoch: '1794858105000'
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIiBmaWxsPSJub25lIj48cG9seWdvbiBwb2ludHM9IjE2LDMgMjksMTQgMywxNCIgZmlsbD0iI0NDMDAwMCIvPjxyZWN0IHg9IjYiIHk9IjE0IiB3aWR0aD0iMjAiIGhlaWdodD0iMTUiIGZpbGw9IiNDQzAwMDAiIG9wYWNpdHk9IjAuODUiLz48cmVjdCB4PSIxMyIgeT0iMjEiIHdpZHRoPSI2IiBoZWlnaHQ9IjgiIHJ4PSIxIiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC45Ii8+PHJlY3QgeD0iOCIgeT0iMTciIHdpZHRoPSI0IiBoZWlnaHQ9IjMiIHJ4PSIwLjUiIGZpbGw9IndoaXRlIiBvcGFjaXR5PSIwLjkiLz48cmVjdCB4PSIyMCIgeT0iMTciIHdpZHRoPSI0IiBoZWlnaHQ9IjMiIHJ4PSIwLjUiIGZpbGw9IndoaXRlIiBvcGFjaXR5PSIwLjkiLz48L3N2Zz4K
+    transports:
+      - http
+    documentationUrl: https://github.com/rhpds/rhai-features-workshop
+    repositoryUrl: https://github.com/rhpds/rhai-features-workshop
+    deploymentMode: local
+    tags:
+      - weather
+      - forecast
+      - nws
+      - property
+      - fedaura
+    tools:
+      - name: getforecast
+        description: Get a real-time weather forecast for a location from latitude and longitude (US only)
+        accessType: read_only
+        parameters: []
+    securityIndicators:
+      readOnlyTools: true
+      secureEndpoint: false
+      verifiedSource: false
+    customProperties:
+      architecture:
+        metadataType: MetadataStringValue
+        string_value: '["amd64"]'
+      supportTier:
+        metadataType: MetadataStringValue
+        string_value: communitySupported
+    artifacts:
+      - uri: oci://quay.io/rh-aiservices-bu/mcp-weather:0.1.0-amd64
+        createTimeSinceEpoch: '1794858105000'
+        lastUpdateTimeSinceEpoch: '1794858105000'
+    runtimeMetadata:
+      defaultArgs:
+        - node
+        - /opt/mcp/server.js
+      defaultPort: 3001
+      recommendedResources:
+        minimal:
+          cpu: 250m
+          memory: 256Mi
+        recommended:
+          cpu: 500m
+          memory: 512Mi
+      optionalEnvironmentVariables:
+        - name: PORT
+          description: Port the SSE server listens on
+          default: '3001'
+          type: config
+    server_json:
+      $schema: https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
+      name: com.redhat.aiservices/mcp-weather
+      description: Real-time US weather forecasts by coordinates, served over streamable-http by a zero-dependency shim (the stock image speaks legacy SSE only).
+      version: 1.1.0
+      title: Weather Forecast
+      websiteUrl: https://github.com/rhpds/rhai-features-workshop
+      repository:
+        url: https://github.com/rhpds/rhai-features-workshop
+        source: github
+      packages:
+        - registryType: oci
+          identifier: quay.io/rh-aiservices-bu/mcp-weather:0.1.0-amd64
+          transport:
+            type: streamable-http
+            url: http://localhost:3001/mcp
+          runtimeHint: docker
+          packageArguments:
+            - type: positional
+              value: node
+            - type: positional
+              value: /opt/mcp/server.js

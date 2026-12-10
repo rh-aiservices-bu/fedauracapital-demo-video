@@ -1,0 +1,150 @@
+# MCP Gateway Protocol Tester, with MLflow tracing.
+#
+# Deployed into lenora-dev rather than the mcp-gateway namespace, on purpose:
+# RHOAI's MLflow is multi-tenant and a "workspace" is a namespace carrying
+# opendatahub.io/dashboard=true. lenora-dev is such a project (and is where the
+# demo's MCP servers and registry entries live); mcp-gateway is not, so MLflow
+# would refuse the workspace.
+#
+# The gateway is reached over its public route, so the namespace does not affect
+# connectivity - only tracing.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-gateway-ui
+  namespace: lenora-dev
+  labels:
+    app: mcp-gateway-ui
+---
+# MLflow authorises with a SelfSubjectAccessReview against mlflow.kubeflow.org
+# resources (MLFLOW_K8S_AUTH_AUTHORIZATION_MODE=self_subject_access_review).
+# Without this binding every tracing call returns PERMISSION_DENIED. This is the
+# same ClusterRole the workbench ServiceAccounts get (see lenora-workbench-mlflow).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-gateway-ui-mlflow
+  namespace: lenora-dev
+  labels:
+    app: mcp-gateway-ui
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mlflow-operator-mlflow-integration
+subjects:
+  - kind: ServiceAccount
+    name: mcp-gateway-ui
+    namespace: lenora-dev
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-gateway-ui
+  namespace: lenora-dev
+  labels:
+    app: mcp-gateway-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-gateway-ui
+  template:
+    metadata:
+      labels:
+        app: mcp-gateway-ui
+    spec:
+      serviceAccountName: mcp-gateway-ui
+      containers:
+        - name: ui
+          image: quay.io/rcarrata/mcp-gateway-ui:fedaura-mlflow
+          # the tag is mutable, so always re-pull: with IfNotPresent a rebuilt
+          # image under the same tag is silently ignored on a node that cached it
+          imagePullPolicy: Always
+          args:
+            - "--url"
+            - "$(MCP_GATEWAY_URL)"
+          env:
+            - name: MCP_GATEWAY_URL
+              value: "CHANGE_ME"
+            # --- MLflow tracing ---
+            # The /mlflow suffix is required: RHOAI serves the tracking API under that
+            # path prefix, so without it every tracking call 404s.
+            - name: MLFLOW_TRACKING_URI
+              value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
+            - name: MLFLOW_TRACKING_INSECURE_TLS
+              value: "true"
+            # Multi-tenant RHOAI MLflow takes the workspace from the x-mlflow-workspace
+            # HEADER, which rhoai_ws_plugin injects through the
+            # mlflow.request_header_provider entry point. Do NOT set MLFLOW_WORKSPACE:
+            # this build rejects it and the client then 404s on server-info /
+            # server-features before a single span is sent.
+            - name: RHOAI_MLFLOW_WORKSPACE
+              value: "lenora-dev"
+            - name: MLFLOW_EXPERIMENT
+              value: "mcp-gateway"
+            # Prefill the Keycloak sidebar so it matches this cluster. The issuer is
+            # substituted by build-and-deploy.sh from the cluster's OAuth config. The
+            # client secret and the password are deliberately NOT set here: they are
+            # credentials, so they get typed into the form instead of baked into the
+            # Deployment where anyone with read access to the namespace could see them.
+            - name: KEYCLOAK_CLIENT_ID
+              value: "idp-4-ocp"
+            - name: KEYCLOAK_ISSUER
+              value: "CHANGE_ME_ISSUER"
+            - name: KEYCLOAK_USERNAME
+              value: "user1"
+          ports:
+            - containerPort: 8501
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway-ui
+  namespace: lenora-dev
+  labels:
+    app: mcp-gateway-ui
+spec:
+  selector:
+    app: mcp-gateway-ui
+  ports:
+    - port: 8501
+      targetPort: 8501
+      protocol: TCP
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mcp-gateway-ui
+  namespace: lenora-dev
+  labels:
+    app: mcp-gateway-ui
+spec:
+  to:
+    kind: Service
+    name: mcp-gateway-ui
+  port:
+    targetPort: 8501
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

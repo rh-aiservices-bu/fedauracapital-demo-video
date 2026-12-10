@@ -1,0 +1,25 @@
+# A dashboard connection type for the Gen AI (ogx / llama-stack) endpoint.
+#
+# RHOAI ships only s3, oci-v1 and uri-v1. The workshop's fed-aura-ogx-connection
+# holds OGX_CLIENT_BASE_URL + OGX_CLIENT_API_KEY, which fits none of them, and it
+# carried no dashboard labels at all - so the dashboard never listed it as a
+# connection, for any user. This declares the missing type so the secret can be
+# shown with the right fields.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: genai-stack-v1
+  namespace: redhat-ods-applications
+  labels:
+    opendatahub.io/connection-type: "true"
+    opendatahub.io/dashboard: "true"
+  annotations:
+    openshift.io/display-name: "Gen AI Stack (ogx) - v1"
+    openshift.io/description: "Connect to a Gen AI Stack (ogx / llama-stack) endpoint with a base URL and an API key."
+data:
+  category: '["URI"]'
+  fields: |
+    [
+      {"type":"uri","name":"Base URL","envVar":"OGX_CLIENT_BASE_URL","required":true,"properties":{}},
+      {"type":"hidden","name":"API key","envVar":"OGX_CLIENT_API_KEY","required":false,"properties":{"deferInput":true}}
+    ]

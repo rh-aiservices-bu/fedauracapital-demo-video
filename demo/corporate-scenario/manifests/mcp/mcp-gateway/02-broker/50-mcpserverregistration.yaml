@@ -1,0 +1,31 @@
+# Federates the risk server's tools under the risk_ prefix.
+#
+# The broker speaks STREAMABLE-HTTP ONLY. Point this at a legacy SSE server and
+# it is rejected with "likely a legacy SSE server" - that is exactly why the
+# weather server runs a shim (../../weather-streamable-http/) rather than the
+# stock image.
+#
+# userSpecificList: Disabled means the broker caches ONE tool list, fetched with
+# its own service account, and hands the same list to everyone. Set it to Enabled
+# only if the backing server itself varies tools per caller - then the broker
+# forwards the user's session headers on every tools/list instead of caching.
+# Leaving it Disabled is why every identity sees all 8 tools regardless of role
+# (see the RBAC note in ../../README.md).
+---
+apiVersion: mcp.kuadrant.io/v1alpha1
+kind: MCPServerRegistration
+metadata:
+  name: risk-server
+  namespace: mcp-servers
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: risk-server-route
+    namespace: mcp-servers
+  path: /mcp
+  prefix: "risk_"
+  state: Enabled
+  category:
+    - uncategorised
+  userSpecificList: Disabled

@@ -14,7 +14,7 @@
 # - Image: registry.redhat.io/rhoai/odh-workbench-codeserver-datascience-cpu-py312-rhel9
 #   (the "Code Server" workbench IDE), pulled through the OpenShift internal
 #   registry mirror maintained by the cluster samples operator from the
-#   code-server-notebook:3.5 ImageStream (aligned to RHOAI 3.5.1) - no extra
+#   code-server-notebook:3.6 ImageStream (aligned to RHOAI 3.6) - no extra
 #   pull secret needed, registry.redhat.io auth comes from the cluster pull
 #   secret. UID 1001, WorkingDir /opt/app-root/src.
 #
@@ -78,7 +78,9 @@ metadata:
     # - notebooks.opendatahub.io/last-image-version-git-commit-selection must match
     #   a tag's opendatahub.io/notebook-build-commit in the ImageStream, else the
     #   image cell shows "Deprecated" (getImageStatus, useNotebookImageData.ts).
-    #   47efb6c = the code-server-notebook:3.5 tag's build commit.
+    #   473b65d = the code-server-notebook:3.6 tag's build commit. Bump BOTH this
+#   annotation and the image tag together - leaving the commit behind is what
+#   makes the Workbenches page show "Deprecated" on an otherwise current image.
     # - opendatahub.io/hardware-profile-name/-namespace -> without them the row
     #   shows "No hardware profile"; default-profile ships in redhat-ods-applications.
     opendatahub.io/odh-managed: "true"
@@ -86,8 +88,8 @@ metadata:
   annotations:
     openshift.io/display-name: Lenora workbench
     openshift.io/description: Dinesh's Lenora voice-assistant banking app (VS Code + Zoo Code + OpenCode)
-    notebooks.opendatahub.io/last-image-selection: code-server-notebook:3.5
-    notebooks.opendatahub.io/last-image-version-git-commit-selection: "47efb6c"
+    notebooks.opendatahub.io/last-image-selection: code-server-notebook:3.6
+    notebooks.opendatahub.io/last-image-version-git-commit-selection: "473b65d"
     notebooks.opendatahub.io/inject-auth: "true"
     opendatahub.io/hardware-profile-name: default-profile
     opendatahub.io/hardware-profile-namespace: redhat-ods-applications
@@ -98,7 +100,7 @@ spec:
     spec:
       containers:
         - name: lenora-workbench
-          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.5
+          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.6
           imagePullPolicy: IfNotPresent
           resources:
             requests:
@@ -150,7 +152,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: seed
-          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.5
+          image: image-registry.openshift-image-registry.svc:5000/redhat-ods-applications/code-server-notebook:3.6
           command: ["/bin/bash", "-c"]
           args:
             - |

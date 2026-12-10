@@ -1,0 +1,40 @@
+# Named tool subsets over the same federated server.
+#
+# This is curation, NOT access control. MCPVirtualServer.spec has exactly three
+# fields - description, prompts, tools - and no role, group or policy binding of
+# any kind. Creating risk-screening does not stop anyone calling
+# risk_generate_risk_recommendation on the main endpoint.
+#
+# To turn these into real restrictions you would expose each on its own path and
+# attach a per-path AuthPolicy keyed on realm_access.roles. A single
+# gateway-wide policy cannot do it: the tool name travels in the JSON-RPC body,
+# and Authorino authorizes HTTP requests, not RPC methods.
+---
+apiVersion: mcp.kuadrant.io/v1alpha1
+kind: MCPVirtualServer
+metadata:
+  name: risk-analysis
+  namespace: mcp-gateway
+spec:
+  description: Mortgage risk assessment tools for financial analysis
+  tools:
+    - risk_calculate_dti
+    - risk_calculate_ltv
+    - risk_evaluate_credit_risk
+    - risk_assess_income_stability
+    - risk_assess_asset_sufficiency
+    - risk_generate_risk_recommendation
+---
+apiVersion: mcp.kuadrant.io/v1alpha1
+kind: MCPVirtualServer
+metadata:
+  name: risk-screening
+  namespace: mcp-gateway
+spec:
+  description: >-
+    Screening-only subset: ratios and credit risk, no final recommendation.
+    Shows tool curation, the same server exposed as a narrower surface.
+  tools:
+    - risk_calculate_dti
+    - risk_calculate_ltv
+    - risk_evaluate_credit_risk

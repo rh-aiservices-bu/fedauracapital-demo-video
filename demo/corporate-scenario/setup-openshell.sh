@@ -65,7 +65,10 @@ KEY_SECRET=openshell-maas-key
 # sandbox name -> policy ConfigMap key. Names are capped at 19 characters by
 # the gateway (23 fails with `name exceeds maximum length`), which is why
 # these are short.
-SANDBOXES="opencode-open:policy-open.yaml opencode-secured:policy-secured.yaml"
+# Overridable so a single sandbox can be rebuilt without disturbing the other,
+# e.g. to recover one that got suspended:
+#   SANDBOXES="opencode-open:policy-open.yaml" FORCE_RECREATE=true ./setup-openshell.sh
+SANDBOXES="${SANDBOXES:-opencode-open:policy-open.yaml opencode-secured:policy-secured.yaml}"
 
 say()  { printf '==> %s\n' "$*"; }
 warn() { printf 'WARNING: %s\n' "$*" >&2; }
