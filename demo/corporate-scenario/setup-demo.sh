@@ -101,11 +101,17 @@ else
   echo "==>   MaaS core reachable (maas-api 200)"
 fi
 
-PHASE=$(oc get maasmodelref facebook-opt-125m-simulated -n llm -o jsonpath='{.status.phase}' 2>/dev/null || echo "unknown")
-if [ "$PHASE" != "Ready" ]; then
-  echo "WARNING: facebook-opt-125m-simulated phase is '${PHASE}', not Ready."
+# Sanity check that at least one MaaSModelRef is Ready somewhere. The old check
+# read facebook-opt-125m-simulated in namespace llm, which only exists on a
+# setup-maas.sh install - on a workshop GitOps cluster it always reported
+# 'unknown' and printed a scary warning plus a 3s sleep for no reason.
+READY_REFS=$(oc get maasmodelref -A -o jsonpath='{range .items[?(@.status.phase=="Ready")]}{.metadata.name}{" "}{end}' 2>/dev/null)
+if [ -z "$READY_REFS" ]; then
+  echo "WARNING: no MaaSModelRef anywhere on this cluster reports phase Ready."
   echo "The demo may not work correctly. Continue anyway? (Ctrl+C to abort)"
   sleep 3
+else
+  echo "==>   MaaS model refs Ready: ${READY_REFS}"
 fi
 
 # --- password ---
@@ -211,12 +217,34 @@ oc apply -f "${DIR}/manifests/maas-models.yaml"
 
 echo "==> Applying auth policies"
 oc apply -f "${DIR}/manifests/auth-policies.yaml"
-# Hide the base guide's simulator model: remove the shipped simulator-access
-# policy (grants system:authenticated). The model itself stays deployed - it is
-# the setup-maas.sh health proxy checked above - but with no auth policy it is
-# invisible in every Fed Aura model list and 403s when addressed directly.
-echo "==> Hiding the base simulator model (removing shipped simulator-access policy)"
-oc delete maasauthpolicy simulator-access -n models-as-a-service --ignore-not-found
+# Hide the base model: remove whatever shipped policy grants system:authenticated.
+# The model itself stays deployed - but with no auth policy it is invisible in
+# every Fed Aura model list and 403s when addressed directly.
+#
+# The policy name differs per cluster: simulator-access on a setup-maas.sh
+# install, <base-model>-access on a workshop GitOps one (qwen3-235b-a22b-access
+# on sandbox3524). Hardcoding simulator-access made this a silent no-op there and
+# the base model stayed in every division's catalog. Match on the grant instead.
+echo "==> Hiding the base model (removing shipped system:authenticated policies)"
+BASE_POLICIES=$(oc get maasauthpolicy -n models-as-a-service -o json 2>/dev/null \
+  | jq -r '.items[] | select((.spec.subjects.groups // []) | any(.name == "system:authenticated")) | .metadata.name')
+if [ -z "$BASE_POLICIES" ]; then
+  echo "  none found - nothing shipped grants system:authenticated"
+else
+  for p in $BASE_POLICIES; do
+    owner=$(oc get maasauthpolicy "$p" -n models-as-a-service \
+      -o jsonpath='{.metadata.annotations.argocd\.argoproj\.io/tracking-id}' 2>/dev/null)
+    oc delete maasauthpolicy "$p" -n models-as-a-service --ignore-not-found
+    if [ -n "$owner" ]; then
+      echo "  WARNING: ${p} is owned by ArgoCD (${owner%%:*}) and selfHeal will recreate it"
+      echo "           within ~20s, so the base model will reappear in every catalog."
+      echo "           Pause it first:  oc patch application.argoproj.io ${owner%%:*} \\"
+      echo "             -n openshift-gitops --type=merge -p '{\"spec\":{\"syncPolicy\":{\"automated\":null}}}'"
+    else
+      echo "  removed ${p}"
+    fi
+  done
+fi
 
 echo "==> Applying subscriptions"
 oc apply -f "${DIR}/manifests/subscriptions.yaml"
@@ -275,7 +303,7 @@ EOF
   NEED_RESTART=1
 fi
 
-TP_FLAGS="genAiStudio genAiTracing promptManagement globalProjectPrompts aiAssetCustomEndpoints agentsCatalog agentOps agentConfigManagement modelAsService vLLMDeploymentOnMaaS llmGatewayField llmdTemplates guardrails toolCalling externalModels externalVectorStores mcpCatalog mcpRegistry observabilityDashboard deploymentWizardYAMLViewer connectionTest projectRBAC roleManagement featureStoreAdmin trainingJobs enablement"
+TP_FLAGS="genAiStudio genAiTracing promptManagement globalProjectPrompts aiAssetCustomEndpoints agentsCatalog agentOps agentConfigManagement modelAsService vLLMDeploymentOnMaaS llmGatewayField llmdTemplates guardrails toolCalling externalModels externalVectorStores mcpCatalog mcpRegistry observabilityDashboard deploymentWizardYAMLViewer projectRBAC roleManagement featureStoreAdmin trainingJobs enablement"
 NEED_PATCH=0
 for flag in $TP_FLAGS; do
   val=$(oc get odhdashboardconfig odh-dashboard-config -n redhat-ods-applications \
@@ -285,7 +313,7 @@ done
 if [ "$NEED_PATCH" = "1" ]; then
   echo "  enabling tech preview flags in odh-dashboard-config"
   oc patch odhdashboardconfig odh-dashboard-config -n redhat-ods-applications --type=merge \
-    -p '{"spec":{"dashboardConfig":{"genAiStudio":true,"genAiTracing":true,"promptManagement":true,"globalProjectPrompts":true,"aiAssetCustomEndpoints":true,"agentsCatalog":true,"agentOps":true,"agentConfigManagement":true,"modelAsService":true,"vLLMDeploymentOnMaaS":true,"llmGatewayField":true,"llmdTemplates":true,"guardrails":true,"toolCalling":true,"externalModels":true,"externalVectorStores":true,"mcpCatalog":true,"mcpRegistry":true,"observabilityDashboard":true,"deploymentWizardYAMLViewer":true,"connectionTest":true,"projectRBAC":true,"roleManagement":true,"featureStoreAdmin":true,"trainingJobs":true,"enablement":true}}}'
+    -p '{"spec":{"dashboardConfig":{"genAiStudio":true,"genAiTracing":true,"promptManagement":true,"globalProjectPrompts":true,"aiAssetCustomEndpoints":true,"agentsCatalog":true,"agentOps":true,"agentConfigManagement":true,"modelAsService":true,"vLLMDeploymentOnMaaS":true,"llmGatewayField":true,"llmdTemplates":true,"guardrails":true,"toolCalling":true,"externalModels":true,"externalVectorStores":true,"mcpCatalog":true,"mcpRegistry":true,"observabilityDashboard":true,"deploymentWizardYAMLViewer":true,"projectRBAC":true,"roleManagement":true,"featureStoreAdmin":true,"trainingJobs":true,"enablement":true}}}'
   NEED_RESTART=1
 fi
 
@@ -368,7 +396,7 @@ done
 echo
 echo "Models:"
 oc get maasmodelref -A --no-headers 2>/dev/null | awk '{printf "  %-35s %-20s %s\n", $2, $1, $5}'
-echo "  (facebook-opt-125m-simulated is the base guide's health model - hidden from demo model lists)"
+echo "  (the cluster's own base model stays deployed but is hidden from demo model lists)"
 echo
 echo "Lenora workbench (dinesh-from-developers, lenora-dev namespace):"
 WB_PHASE=$(oc get pod lenora-workbench-0 -n lenora-dev -o jsonpath='{.status.phase}' 2>/dev/null || echo "")
