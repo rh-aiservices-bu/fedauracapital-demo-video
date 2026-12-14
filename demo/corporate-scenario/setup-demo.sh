@@ -225,26 +225,37 @@ oc apply -f "${DIR}/manifests/auth-policies.yaml"
 # install, <base-model>-access on a workshop GitOps one (qwen3-235b-a22b-access
 # on sandbox3524). Hardcoding simulator-access made this a silent no-op there and
 # the base model stayed in every division's catalog. Match on the grant instead.
-echo "==> Hiding the base model (removing shipped system:authenticated policies)"
-BASE_POLICIES=$(oc get maasauthpolicy -n models-as-a-service -o json 2>/dev/null \
-  | jq -r '.items[] | select((.spec.subjects.groups // []) | any(.name == "system:authenticated")) | .metadata.name')
-if [ -z "$BASE_POLICIES" ]; then
-  echo "  none found - nothing shipped grants system:authenticated"
-else
-  for p in $BASE_POLICIES; do
-    owner=$(oc get maasauthpolicy "$p" -n models-as-a-service \
+echo "==> Hiding the base model (removing shipped system:authenticated grants)"
+hide_shipped() {
+  # $1 = kind. Both MaaSAuthPolicy (spec.subjects) and MaaSSubscription
+  # (spec.owner) carry the same groups shape, so one matcher does both.
+  local kind="$1" field="$2" found owner
+  found=$(oc get "$kind" -n models-as-a-service -o json 2>/dev/null \
+    | jq -r --arg f "$field" '.items[] | select((.spec[$f].groups // []) | any(.name == "system:authenticated")) | .metadata.name')
+  if [ -z "$found" ]; then
+    echo "  ${kind}: none shipped grants system:authenticated"
+    return
+  fi
+  for p in $found; do
+    owner=$(oc get "$kind" "$p" -n models-as-a-service \
       -o jsonpath='{.metadata.annotations.argocd\.argoproj\.io/tracking-id}' 2>/dev/null)
-    oc delete maasauthpolicy "$p" -n models-as-a-service --ignore-not-found
+    oc delete "$kind" "$p" -n models-as-a-service --ignore-not-found
     if [ -n "$owner" ]; then
       echo "  WARNING: ${p} is owned by ArgoCD (${owner%%:*}) and selfHeal will recreate it"
       echo "           within ~20s, so the base model will reappear in every catalog."
       echo "           Pause it first:  oc patch application.argoproj.io ${owner%%:*} \\"
       echo "             -n openshift-gitops --type=merge -p '{\"spec\":{\"syncPolicy\":{\"automated\":null}}}'"
     else
-      echo "  removed ${p}"
+      echo "  removed ${kind}/${p}"
     fi
   done
-fi
+}
+# The AuthPolicy is what makes the model visible. The shipped Subscriptions
+# (qwen3-235b-a22b-free / -premium) also grant system:authenticated and, left
+# behind, still render as stray "Free Tier" / "Premium Tier" rows in the
+# dashboard next to Fed Aura's own tiers.
+hide_shipped maasauthpolicy  subjects
+hide_shipped maassubscription owner
 
 echo "==> Applying subscriptions"
 oc apply -f "${DIR}/manifests/subscriptions.yaml"

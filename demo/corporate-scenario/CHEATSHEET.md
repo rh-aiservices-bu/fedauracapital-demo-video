@@ -172,7 +172,9 @@ DEMO_PASSWORD='...' ./setup-openshell.sh  # operator + gateway + 2 sandboxed Ope
   Policies are published rendered in the `openshell-policies` ConfigMap:
   `oc get configmap openshell-policies -o jsonpath='{.data.policy-open\.yaml}'`
   (escape the dot, or it silently returns nothing).
-- The agents think with `claude-opus-5-1` through Fed Aura's own MaaS gateway on
+- The agents think with `claude-opus-5-1` by default, or `qwen3-235b-a22b` when
+  set up with `MAAS_MODEL=qwen3-235b-a22b ./setup-openshell.sh`, through Fed
+  Aura's own MaaS gateway on
   a key minted for `dinesh-from-developers`, so division caps apply to the agent
   as they do to a human. Key lives in secret `openshell-maas-key`.
 - Gateway has **no Route** by design (it accepts unauthenticated calls, so it

@@ -17,13 +17,20 @@
 //
 // Entitlements still apply. This file lists what the gateway can route;
 // MaaSSubscription decides what the CALLER may use. The key injected
-// alongside it belongs to dinesh-from-developers, so claude-opus-5-1 answers
-// 200 while gemini-3-pro answers 403 - the same per-division governance the
-// rest of this demo is about, now applied to an agent instead of a human.
+// alongside it belongs to dinesh-from-developers, so claude-opus-5-1 and
+// qwen3-235b-a22b answer 200 while gemini-3-pro answers 403 - the same
+// per-division governance the rest of this demo is about, now applied to an
+// agent instead of a human.
+//
+// qwen3-235b-a22b is the CLUSTER's own base model, granted to the developers
+// division only (manifests/auth-policies.yaml). The other six divisions still
+// cannot see it, so it doubles as the "shared platform model, scoped to one
+// team" beat. Switch the agents onto it with:
+//   MAAS_MODEL=qwen3-235b-a22b ./setup-openshell.sh
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "maas/claude-opus-5-1",
-  "small_model": "maas/claude-opus-5-1",
+  "model": "maas/__MAAS_MODEL__",
+  "small_model": "maas/__MAAS_MODEL__",
   "enabled_providers": ["maas"],
   "provider": {
     "maas": {
@@ -34,6 +41,15 @@
         "baseURL": "__MAAS_BASE_URL__"
       },
       "models": {
+        "qwen3-235b-a22b": {
+          "name": "Qwen3 235B A22B (Fed Aura cluster)",
+          "tool_call": true,
+          "reasoning": true,
+          "attachment": false,
+          "temperature": true,
+          "limit": { "context": 131072, "output": 16384 },
+          "cost": { "input": 0, "output": 0 }
+        },
         "claude-opus-5-1": {
           "name": "Claude Opus 5.1 (Fed Aura cloud)",
           "tool_call": true,

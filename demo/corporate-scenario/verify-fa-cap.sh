@@ -17,7 +17,7 @@ set -uo pipefail
 PASS=0; FAIL=0; SKIP=0
 
 # Models in fixed matrix order
-MODELS="gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1 gemini-3-pro terra-large-context"
+MODELS="gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1 gemini-3-pro terra-large-context qwen3-235b-a22b"
 
 oc whoami >/dev/null 2>&1 || { echo "not logged in to a cluster"; exit 1; }
 API=$(oc whoami --show-server)
@@ -77,7 +77,7 @@ allowed_for() {
     dwight-from-sales) echo "claude-opus-5-1 gpt-oss-120b nemotron-lightning terra-large-context" ;;
     andy-from-branch)  echo "terra-large-context" ;;
     lane-from-credit)  echo "gpt-oss-120b nemotron-lightning" ;;
-    richard-from-developers) echo "kimi-k3 claude-opus-5-1" ;;
+    richard-from-developers) echo "kimi-k3 claude-opus-5-1 qwen3-235b-a22b" ;;
     gilfoyle-from-it)  echo "gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1 gemini-3-pro terra-large-context" ;;
     toby-from-risk)    echo "" ;;
     don-from-marketing) echo "claude-opus-5-1 gemini-3-pro" ;;
@@ -102,7 +102,7 @@ fire_one() {
   local key="$1" model="$2"
   local ns served endpoint code body_model
   case "$model" in
-    claude-opus-5-1|gemini-3-pro|terra-large-context)
+    claude-opus-5-1|gemini-3-pro|terra-large-context|qwen3-235b-a22b)
       # External models: no per-namespace path - root /v1 + the plain model name
       endpoint="${H}/v1/chat/completions"
       body_model="$model"
@@ -144,14 +144,14 @@ mint_key() {
 }
 
 # ========================================
-echo "=== 1. Access control (7 divisions x 6 models = 42 tests) ==="
+echo "=== 1. Access control (7 divisions x 7 models = 49 tests) ==="
 # ========================================
 
 for user in dwight-from-sales andy-from-branch lane-from-credit richard-from-developers gilfoyle-from-it toby-from-risk don-from-marketing; do
   KEY=$(login_and_key "$user")
   if [ -z "$KEY" ] || [ "$KEY" = "LOGIN_FAILED" ]; then
     echo "  SKIP  ${user} login/key failed"
-    SKIP=$((SKIP+6))
+    SKIP=$((SKIP+7))
     continue
   fi
   ALLOWED=$(allowed_for "$user")
@@ -273,7 +273,7 @@ fi
 
 # ==========================================
 echo ""
-echo "=== 4. Config drift (18 tests) ==="
+echo "=== 4. Config drift (19 tests) ==="
 # ==========================================
 # Subscription caps must match the access matrix.
 
@@ -299,6 +299,7 @@ check_cap "fedaura-credit"     "gpt-oss-120b"        "2000000"
 check_cap "fedaura-credit"     "nemotron-lightning"  "1000000"
 check_cap "fedaura-developers" "kimi-k3"             "1000000"
 check_cap "fedaura-developers" "claude-opus-5-1"     "250000"
+check_cap "fedaura-developers" "qwen3-235b-a22b"     "250000"
 check_cap "fedaura-it"         "gpt-oss-120b"        "10000000"
 check_cap "fedaura-it"         "kimi-k3"             "5000000"
 check_cap "fedaura-it"         "nemotron-lightning"  "5000000"

@@ -254,7 +254,9 @@ fi
 
 say "Staging the OpenCode config into the workbench"
 C="${M}/config"
-sed "s|__MAAS_BASE_URL__|${MAAS_BASE_URL}|g" "${C}/opencode-config.json.template" > "${T}/opencode.jsonc"
+sed -e "s|__MAAS_BASE_URL__|${MAAS_BASE_URL}|g" \
+    -e "s|__MAAS_MODEL__|${MAAS_MODEL}|g" \
+    "${C}/opencode-config.json.template" > "${T}/opencode.jsonc"
 for entry in $SANDBOXES; do
   S="${entry%%:*}"
   case "$S" in
