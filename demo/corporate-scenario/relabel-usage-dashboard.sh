@@ -43,7 +43,13 @@ def remap_query:
   if grouped_by_model and test("unwrap tokens_total") then
     gsub(" \\| unwrap"; (lf) + " | unwrap")
   elif grouped_by_model then
-    gsub("\\}"; "}" + lf)
+    # sub, NOT gsub. The stream selector is the first {...} in a LogQL query
+    # and its braces cannot nest, so the first `}` is always the one to append
+    # after. gsub appended the relabel after every `}` in the expression,
+    # including the `}}` inside the label_format Go templates, which produced
+    # invalid LogQL - Loki answered 500 and the console showed
+    # "Loki query_range error: 502 Bad Gateway" on every affected panel.
+    sub("\\}"; "}" + lf)
   else .
   end;
 
@@ -117,6 +123,14 @@ for DASH in dashboard-5-maas-usage-logs dashboard-4-maas-usage-logs-admin dashbo
     | jq "$PROG" \
     | jq 'del(.metadata.resourceVersion, .metadata.uid, .metadata.creationTimestamp, .metadata.generation, .metadata.managedFields, .status)')
   N=$(jq '[.spec.config.panels | to_entries[] | .value.spec.queries[]? | .spec.plugin.spec.query // empty] | map(select(test("label_format model=|label_replace\\(increase\\(authorized_hits_total|label_replace\\(max_over_time\\(authorized_hits_total"))) | length' <<<"$PATCHED")
+  # A correct relabel inserts the snippet at most once per query. More than
+  # that means the substitution ran away, so refuse to apply it.
+  MANGLED=$(jq '[.spec.config.panels | to_entries[] | .value.spec.queries[]? | .spec.plugin.spec.query // empty]
+                | map(select((split("label_format model=") | length) > 2)) | length' <<<"$PATCHED")
+  if [ "$MANGLED" != "0" ]; then
+    echo "  REFUSING to apply $DASH - $MANGLED quer(ies) got the relabel inserted more than once" >&2
+    exit 1
+  fi
   echo "$PATCHED" | oc apply -f - >/dev/null
   echo "relabeled $DASH ($N model queries carry the glm-53-flash relabel)"
 done
