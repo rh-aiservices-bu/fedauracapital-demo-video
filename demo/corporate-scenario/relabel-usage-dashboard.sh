@@ -98,11 +98,17 @@ EOF
 
 oc whoami >/dev/null 2>&1 || { echo "not logged in to a cluster"; exit 1; }
 
+FOUND=0
 for DASH in dashboard-5-maas-usage-logs dashboard-4-maas-usage-logs-admin dashboard-3-maas-usage-admin; do
+  # Not every RHOAI version ships all three. RHOAI 3.6 has no
+  # dashboard-3-maas-usage-admin, so a hard exit here used to abort AFTER the
+  # first two were already relabeled - the script did its job and still
+  # reported failure. Skip what is absent and only fail if nothing matched.
   oc get persesdashboard "$DASH" -n redhat-ods-monitoring >/dev/null 2>&1 || {
-    echo "no $DASH found - run the observability setup first (setup-maas.sh --from-phase 7 --with-observability)"
-    exit 1
+    echo "  skipping $DASH - not present on this RHOAI version"
+    continue
   }
+  FOUND=$((FOUND + 1))
   case "$DASH" in
     dashboard-3-maas-usage-admin) PROG="$PROM_PROG" ;;
     *)                            PROG="$LOKI_PROG" ;;
@@ -114,3 +120,8 @@ for DASH in dashboard-5-maas-usage-logs dashboard-4-maas-usage-logs-admin dashbo
   echo "$PATCHED" | oc apply -f - >/dev/null
   echo "relabeled $DASH ($N model queries carry the glm-53-flash relabel)"
 done
+
+if [ "$FOUND" = "0" ]; then
+  echo "no MaaS usage dashboards found at all - run the observability setup first (setup-maas.sh --from-phase 7 --with-observability)"
+  exit 1
+fi

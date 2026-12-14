@@ -144,17 +144,32 @@ mint_key() {
 }
 
 # ========================================
-echo "=== 1. Access control (7 divisions x 7 models = 49 tests) ==="
+echo "=== 1. Access control (6 entitled divisions x 7 models + 1 no-entitlement = 43 tests) ==="
 # ========================================
 
 for user in dwight-from-sales andy-from-branch lane-from-credit richard-from-developers gilfoyle-from-it toby-from-risk don-from-marketing; do
+  ALLOWED=$(allowed_for "$user")
   KEY=$(login_and_key "$user")
   if [ -z "$KEY" ] || [ "$KEY" = "LOGIN_FAILED" ]; then
-    echo "  SKIP  ${user} login/key failed"
-    SKIP=$((SKIP+7))
+    if [ -n "$ALLOWED" ]; then
+      echo "  SKIP  ${user} login/key failed"
+      SKIP=$((SKIP+7))
+      continue
+    fi
+    # A division entitled to NOTHING (risk) owns no MaaSSubscription, so the
+    # maas-api cannot resolve one and refuses to mint a key at all. That is the
+    # correct end state and a stronger result than 403 on every model, so assert
+    # it instead of skipping. NOTE: it only holds once the shipped
+    # system:authenticated tiers are gone - while qwen3-235b-a22b-free /
+    # -premium exist, every authenticated user resolves to those and CAN mint.
+    code=$(curl -sk --max-time 25 -X POST \
+      -H "Authorization: Bearer $(KUBECONFIG="$TMP/${user}.kubeconfig" oc whoami -t 2>/dev/null)" \
+      -H "Content-Type: application/json" \
+      -d "{\"name\":\"${user}-noent\",\"expiresIn\":\"1h\"}" \
+      "${H}/maas-api/v1/api-keys" | jq -r '.code // "none"')
+    check "${user} -> entitled to nothing, key mint refused" "invalid_subscription" "$code"
     continue
   fi
-  ALLOWED=$(allowed_for "$user")
   for model in $MODELS; do
     code=$(fire_one "$KEY" "$model")
     case " $ALLOWED " in
