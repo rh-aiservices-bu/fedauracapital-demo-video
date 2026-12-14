@@ -12,7 +12,7 @@
 # carries node - so nothing new is pulled and the handshake succeeds.
 #
 # Apply with:  ./apply-weather-mcp.sh    (creates the ConfigMap, then this)
-apiVersion: mcp.x-k8s.io/v1alpha1
+apiVersion: mcp.x-k8s.io/v1beta1
 kind: MCPServer
 metadata:
   name: mcp-weather
