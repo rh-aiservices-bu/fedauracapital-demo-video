@@ -1,0 +1,40 @@
+# Values for the OpenShell dashboard (ai-openshell/console).
+# Rendered by setup-openshell-console.sh - __PLACEHOLDERS__ are substituted there.
+#
+# The Fed Aura gateway is installed by setup-openshell.sh with
+# server.disableTls=true and pkiInitJob.enabled=false, so the Secret
+# openshell-client-tls that this chart mounts by default DOES NOT EXIST here.
+# Talking to the gateway over plaintext grpc:// is the supported combination
+# for that setup: gateway.tls.enabled=false requires caSecretName to be empty.
+gateway:
+  serviceName: openshell
+  tls:
+    enabled: false
+  caSecretName: ""
+
+oidc:
+  # keycloak-oidc (not plain oidc) is what filters on Keycloak client roles and
+  # what makes signing out end the Keycloak session too.
+  provider: keycloak-oidc
+  issuer: __ISSUER__
+  codeChallengeMethod: S256
+  # These two must match the gateway's role names, and the UI treats an account
+  # with neither as unentitled.
+  adminRole: openshell-admin
+  userRole: openshell-user
+  allowedRoles:
+    - openshell-api:openshell-admin
+    - openshell-api:openshell-user
+  existingSecret: console-oidc
+  clientId: console
+
+openshiftRoute:
+  enabled: true
+  # Must be set explicitly: the callback is https://<host>/oauth2/callback and
+  # the chart cannot derive it from a router-assigned host.
+  host: __DASHBOARD_HOST__
+
+# restricted-v2 assigns the uid/gid; the chart's defaults would fight it.
+podSecurityContext: null
+securityContext:
+  runAsUser: null

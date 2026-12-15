@@ -123,7 +123,8 @@ cd demo/corporate-scenario
 # OpenShell agent sandboxing add-on (optional, independent of the above)
 DEMO_PASSWORD='...' ./setup-openshell.sh  # operator + gateway + 2 sandboxed OpenCode agents (~3 min)
                          #   idempotent; FORCE_RECREATE=true rebuilds both sandboxes
-./verify-openshell.sh    # 36 checks; SKIP_AGENT=1 skips the two live model calls (~90s)
+DEMO_PASSWORD='...' ./setup-openshell-console.sh  # web dashboard for the sandboxes (~2 min)
+./verify-openshell.sh    # 43 checks; SKIP_AGENT=1 skips the two live model calls (~90s)
 ./cleanup-openshell.sh   # unwind just this add-on; --operator also removes the operator
 ```
 
@@ -180,6 +181,12 @@ DEMO_PASSWORD='...' ./setup-openshell.sh  # operator + gateway + 2 sandboxed Ope
 - Gateway has **no Route** by design (it accepts unauthenticated calls, so it
   stays ClusterIP + NetworkPolicy-fenced to the namespace). Reach it only from
   inside `lenora-dev` as `http://openshell:8080`.
+- **Web dashboard** (optional): `setup-openshell-console.sh` installs the
+  OpenShell console at `https://openshell.<appsDomain>`, which lists both
+  sandboxes on one page. It needs an OIDC provider, so it imports a separate
+  `openshell` realm into the cluster's Keycloak and signs in as
+  `dinesh-from-developers` (an `openshell-admin`, so every workspace is
+  visible). The realm backing the cluster's own login is left alone.
 - Full detail + gotchas: [manifests/openshell/README.md](manifests/openshell/README.md).
 
 ## Console screenshots
