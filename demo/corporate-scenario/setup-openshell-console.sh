@@ -16,12 +16,15 @@
 # SEPARATE realm named `openshell`. The realm backing the cluster's own
 # identity provider is left untouched.
 #
-# Why the gateway is not reconfigured: the upstream guide also adds OIDC to the
-# gateway's Helm values, which changes which tokens the gateway accepts and can
-# break the CLI flow that verify-openshell.sh exercises. The Fed Aura gateway
-# runs server.auth.allowUnauthenticatedUsers=true, so it serves the dashboard's
-# calls without that change. Leave it alone unless the dashboard reports
-# permission errors, and re-run verify-openshell.sh if you ever add it.
+# THE GATEWAY ALSO NEEDS OIDC. Without it the dashboard signs the human in
+# correctly but the gateway never validates the forwarded token, so it resolves
+# every caller to its local-dev principal and the UI shows
+# "Unauthenticated Local Dev" with Platform admin granted wholesale. This script
+# therefore adds server.oidc.* to the gateway release too, and KEEPS
+# server.auth.allowUnauthenticatedUsers=true: the gateway then validates a token
+# when one is presented (the dashboard) and still accepts the tokenless
+# openshell CLI on the workbench. Both paths work; verify-openshell.sh covers
+# both.
 #
 # Prerequisites:
 #   - ./setup-openshell.sh has run (needs the `openshell` gateway release and
@@ -183,6 +186,37 @@ oc create secret generic console-oidc -n "$NS" \
   --from-literal=client-secret="$CLIENT_SECRET" \
   --from-literal=cookie-secret="$COOKIE" \
   --dry-run=client -o yaml | oc apply -f - >/dev/null
+
+# ----------------------------------------------------------- Gateway OIDC ---
+# The gateway must validate the bearer token the dashboard forwards, or whoami
+# reports identityProvider=local_dev and displayName="Unauthenticated Local Dev".
+# audience is the API resource server's, NOT the CLI client id. rolesClaim is a
+# dot-separated path into the JWT claims.
+echo "==> Teaching the gateway to validate tokens from this realm"
+GW_ISSUER=$(oc get cm openshell-config -n "$NS" -o jsonpath='{.data.gateway\.toml}' 2>/dev/null \
+  | awk '/^\[openshell.gateway.oidc\]/{f=1} f&&/^issuer/{print $3; exit}' | tr -d '"')
+if [ "$GW_ISSUER" = "$ISSUER" ]; then
+  echo "  already pointed at ${ISSUER}"
+else
+  helm upgrade openshell "${GATEWAY_CHART:-oci://ghcr.io/nvidia/openshell/helm-chart}" \
+    --version "${OPENSHELL_CHART_VERSION:-0.1.3}" --namespace "$NS" --reuse-values \
+    --set-string server.oidc.issuer="$ISSUER" \
+    --set-string server.oidc.audience=openshell-api \
+    --set-string server.oidc.rolesClaim=resource_access.openshell-api.roles \
+    --set-string server.oidc.adminRole=openshell-admin \
+    --set-string server.oidc.userRole=openshell-user \
+    --timeout 5m >/dev/null
+  oc -n "$NS" rollout status statefulset/openshell --timeout=180s
+  # Only worth grepping right after a restart, while the startup line is still
+  # inside the tail window - it scrolls out once the gateway serves requests.
+  # A crash loop here means the issuer is unreachable or its TLS cannot be
+  # verified (then set server.oidc.caConfigMapName).
+  if oc logs -n "$NS" openshell-0 --tail=200 2>/dev/null | grep -q 'OIDC JWT validation enabled'; then
+    echo "  gateway restarted, logs: OIDC JWT validation enabled"
+  else
+    echo "  WARNING: the gateway did not log 'OIDC JWT validation enabled' - check 'oc logs openshell-0'" >&2
+  fi
+fi
 
 # ------------------------------------------------------------------- Chart ---
 echo "==> helm upgrade --install console (chart ${CONSOLE_CHART_VERSION})"

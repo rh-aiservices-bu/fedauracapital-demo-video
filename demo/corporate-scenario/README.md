@@ -273,7 +273,7 @@ Full detail in [manifests/openshell/README.md](manifests/openshell/README.md).
 ```bash
 DEMO_PASSWORD='...' ./setup-openshell.sh   # ~3 min, idempotent
 DEMO_PASSWORD='...' ./setup-openshell-console.sh   # optional web dashboard, ~2 min
-./verify-openshell.sh                       # 43 checks
+./verify-openshell.sh                       # 44 checks
 ```
 
 Everything on camera happens in the Lenora workbench terminal: the `openshell`
@@ -489,7 +489,7 @@ demo/corporate-scenario/
   setup-mcp.sh           # MCP add-on: server deployments, custom catalog, registry, gateway
   setup-openshell.sh     # OpenShell add-on: operator, gateway, 2 sandboxed OpenCode agents
   setup-openshell-console.sh  # OpenShell add-on: the web dashboard (Keycloak realm + console chart)
-  verify-openshell.sh    # OpenShell add-on verification (43 tests)
+  verify-openshell.sh    # OpenShell add-on verification (44 tests)
   cleanup-openshell.sh   # unwind the OpenShell add-on (leaves the rest of the demo alone)
   gateway-wasm-watchdog.sh  # diagnose/restart the gateway on the wasm-shim failure signature
   screenshot.sh           # console screenshot runner (drives screenshots.mjs)

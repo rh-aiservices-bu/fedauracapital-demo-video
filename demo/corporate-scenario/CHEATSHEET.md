@@ -124,7 +124,7 @@ cd demo/corporate-scenario
 DEMO_PASSWORD='...' ./setup-openshell.sh  # operator + gateway + 2 sandboxed OpenCode agents (~3 min)
                          #   idempotent; FORCE_RECREATE=true rebuilds both sandboxes
 DEMO_PASSWORD='...' ./setup-openshell-console.sh  # web dashboard for the sandboxes (~2 min)
-./verify-openshell.sh    # 43 checks; SKIP_AGENT=1 skips the two live model calls (~90s)
+./verify-openshell.sh    # 44 checks; SKIP_AGENT=1 skips the two live model calls (~90s)
 ./cleanup-openshell.sh   # unwind just this add-on; --operator also removes the operator
 ```
 
@@ -186,7 +186,10 @@ DEMO_PASSWORD='...' ./setup-openshell-console.sh  # web dashboard for the sandbo
   sandboxes on one page. It needs an OIDC provider, so it imports a separate
   `openshell` realm into the cluster's Keycloak and signs in as
   `dinesh-from-developers` (an `openshell-admin`, so every workspace is
-  visible). The realm backing the cluster's own login is left alone.
+  visible). The realm backing the cluster's own login is left alone. It also
+  adds `server.oidc.*` to the gateway release, without which the header reads
+  "Unauthenticated Local Dev" instead of the real user - the gateway has to
+  validate the token the dashboard forwards, not just accept the call.
 - Full detail + gotchas: [manifests/openshell/README.md](manifests/openshell/README.md).
 
 ## Console screenshots
