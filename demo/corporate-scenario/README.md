@@ -478,7 +478,7 @@ demo/corporate-scenario/
   CHEATSHEET.md          # shoot-day cheatsheet (scripts, shots, console URLs)
   corporate-scenario.md  # the story - scenes, talk track, materials spec
   BACKLOG.md             # open items + dated Done records
-  setup-demo.sh          # create users, groups, IdP, models, MaaS CRDs
+  setup-demo.sh          # create users, groups, IdP, models, MaaS CRDs, MaaS consumer portal
   run-demo.sh            # video beats CLI - model lists, admin view, IDE config
   fake-consumption.sh   # backfill synthetic consumption into the usage LokiStack
   relabel-usage-dashboard.sh  # keep the upstream model name off the usage dashboards

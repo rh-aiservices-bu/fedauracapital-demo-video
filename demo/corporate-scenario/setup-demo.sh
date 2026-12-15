@@ -336,6 +336,68 @@ else
   echo "  already configured, skipping"
 fi
 
+# --- MaaS consumer portal (self-service page for the divisions) ---
+
+# Served at /maas-portal on the dashboard host. Divisions use it to see the
+# models they are entitled to and mint their own keys, which is the
+# self-service half of the MaaS story.
+#
+# GUARDED ON PURPOSE. Up to and including RHOAI 3.6.0-ea.2 the portal's
+# HTTPRoute carried spec.hostnames while the dashboard's four sibling routes
+# did not. In Gateway API a route with a hostname gets its own exact-match
+# virtual host, so EVERY request to the dashboard hostname landed in a virtual
+# host that only contained the portal paths and the whole dashboard answered
+# 404 - including /oauth2, so there was no way to log back in. Every status
+# stayed green (RHOAIENG-101883). Fixed in 3.6.0 GA by dropping the hostname.
+#
+# So: read the operator's own route template and only enable the portal when
+# the hostname is gone. Never enable it blind - a 404 dashboard mid-shoot with
+# no way to log in is the worst failure this repo can cause.
+echo "==> MaaS consumer portal"
+PORTAL_STATE=$(oc get dsc default-dsc \
+  -o jsonpath='{.spec.components.dashboard.maasPortal.managementState}' 2>/dev/null)
+if [ "$PORTAL_STATE" = "Managed" ]; then
+  echo "  already Managed, skipping"
+elif ! oc get dsc default-dsc -o jsonpath='{.spec.components.dashboard}' >/dev/null 2>&1; then
+  echo "  no dashboard component on this DSC, skipping"
+else
+  PORTAL_TMPL=$(oc exec -n redhat-ods-applications deploy/dashboard-operator -- \
+    cat /opt/manifests/dashboard/distributions/maas-portal/httproute.yaml 2>/dev/null)
+  if [ -z "$PORTAL_TMPL" ]; then
+    echo "  SKIPPING: cannot read the portal HTTPRoute template from dashboard-operator,"
+    echo "            so the RHOAIENG-101883 hostname bug cannot be ruled out"
+  elif grep -qE '^\s*hostnames:' <<<"$PORTAL_TMPL"; then
+    echo "  SKIPPING: this build still sets spec.hostnames on the portal HTTPRoute."
+    echo "            Enabling it would 404 the whole dashboard (RHOAIENG-101883)."
+    echo "            Upgrade to RHOAI 3.6.0 GA or newer."
+  else
+    echo "  route template has no hostname, safe to enable"
+    oc patch dsc default-dsc --type=merge \
+      -p '{"spec":{"components":{"dashboard":{"maasPortal":{"managementState":"Managed"}}}}}' >/dev/null
+    for i in $(seq 1 18); do
+      [ "$(oc get dsc default-dsc \
+        -o jsonpath='{.status.conditions[?(@.type=="MaaSPortalAvailable")].status}' 2>/dev/null)" = "True" ] && break
+      sleep 10
+    done
+    # Prove the dashboard still answers. A 404 here is the bug's signature.
+    # Dashboard CR first: it carries the real host. The DSC status field is
+    # empty on 3.6 GA, and the rh-ai.<appsDomain> guess is only a last resort.
+    DH=$(oc get dashboard default-dashboard -o jsonpath='{.status.url}' 2>/dev/null \
+      | sed -E 's#https?://##; s#/$##')
+    [ -n "$DH" ] || DH=$(oc get dsc default-dsc \
+      -o jsonpath='{.status.components.dashboard.url}' 2>/dev/null | sed -E 's#https?://##; s#/$##')
+    [ -n "$DH" ] || DH="rh-ai.$(oc get ingresses.config.openshift.io cluster -o jsonpath='{.spec.domain}')"
+    RC=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 "https://${DH}/" 2>/dev/null)
+    if [ "$RC" = "404" ]; then
+      echo "  DASHBOARD RETURNED 404 - rolling the portal back (RHOAIENG-101883)" >&2
+      oc patch dsc default-dsc --type=merge \
+        -p '{"spec":{"components":{"dashboard":{"maasPortal":{"managementState":"Removed"}}}}}' >/dev/null
+    else
+      echo "  portal enabled at https://${DH}/maas-portal (dashboard / still ${RC})"
+    fi
+  fi
+fi
+
 # --- Dinesh's Lenora workbench (scene-5 right pane) ---
 
 echo "==> Creating Dinesh's Lenora workbench project (lenora-dev + empty lenora-prod)"

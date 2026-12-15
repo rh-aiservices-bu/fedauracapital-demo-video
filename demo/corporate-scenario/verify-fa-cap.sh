@@ -288,7 +288,7 @@ fi
 
 # ==========================================
 echo ""
-echo "=== 4. Config drift (19 tests) ==="
+echo "=== 4. Config drift (19 tests, +4 when the MaaS portal is enabled) ==="
 # ==========================================
 # Subscription caps must match the access matrix.
 
@@ -328,6 +328,29 @@ WINDOWS=$(oc get maassubscription -n models-as-a-service -o json 2>/dev/null \
   | jq -r '[.items[] | select(.metadata.name | startswith("fedaura-"))
            | .spec.modelRefs[].tokenRateLimits | map(.window)] | unique | tostring' 2>/dev/null)
 check "every modelRef has hourly then monthly windows" '[["1h","720h"]]' "$WINDOWS"
+
+# The consumer portal must not take the dashboard down with it. Up to RHOAI
+# 3.6.0-ea.2 the portal HTTPRoute carried spec.hostnames, which pulled the
+# dashboard hostname into a virtual host holding only the portal paths, so /,
+# /oauth2, /mlflow and /catalog/ all answered 404 while every status stayed
+# green (RHOAIENG-101883). Only enabled installs are checked.
+PORTAL=$(oc get dsc default-dsc \
+  -o jsonpath='{.spec.components.dashboard.maasPortal.managementState}' 2>/dev/null)
+if [ "$PORTAL" = "Managed" ]; then
+  PHN=$(oc get httproute maas-portal -n redhat-ods-applications \
+    -o jsonpath='{.spec.hostnames}' 2>/dev/null)
+  check "portal HTTPRoute carries no hostname (RHOAIENG-101883)" "" "$PHN"
+  DHOST=$(oc get dashboard default-dashboard -o jsonpath='{.status.url}' 2>/dev/null \
+    | sed -E 's#https?://##; s#/$##')
+  if [ -n "$DHOST" ]; then
+    for pp in / /oauth2 /maas-portal; do
+      # 404 is the bug's signature: envoy matched no route at all.
+      RCODE=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 "https://${DHOST}${pp}" 2>/dev/null)
+      [ "$RCODE" = "404" ] && RCODE="404-NO-ROUTE"
+      check "dashboard ${pp} still routes with the portal on" "302" "$RCODE"
+    done
+  fi
+fi
 
 # --- summary ---
 echo ""
