@@ -236,6 +236,107 @@ else
   done
 fi
 
+# --- 8. OpenShell dashboard (console), if setup-openshell-console.sh has run ---
+sect "=== OpenShell dashboard (console) ==="
+if ! oc get deploy console -n "$NS" >/dev/null 2>&1; then
+  skip "console dashboard" "not installed - run ./setup-openshell-console.sh"
+else
+  RDY=$(oc get deploy console -n "$NS" -o jsonpath='{.status.readyReplicas}' 2>/dev/null)
+  [ "${RDY:-0}" -ge 1 ] 2>/dev/null \
+    && ok "console Deployment has a ready replica" \
+    || bad "console Deployment has a ready replica" "readyReplicas=${RDY:-0}"
+
+  # Two containers in one pod: the dashboard and oauth2-proxy. The chart has no
+  # authProxy.enabled=false, so a 1/1 pod means the proxy is missing.
+  NC=$(oc get deploy console -n "$NS" -o jsonpath='{.spec.template.spec.containers[*].name}' 2>/dev/null | wc -w | tr -d ' ')
+  [ "$NC" = "2" ] \
+    && ok "console pod runs both containers (dashboard + oauth2-proxy)" \
+    || bad "console pod runs both containers" "found ${NC}"
+
+  CHOST=$(oc get route console -n "$NS" -o jsonpath='{.spec.host}' 2>/dev/null)
+  CTLS=$(oc get route console -n "$NS" -o jsonpath='{.spec.tls.termination}' 2>/dev/null)
+  if [ -n "$CHOST" ] && [ "$CTLS" = "edge" ]; then
+    ok "console Route is published with edge TLS (${CHOST})"
+  else
+    bad "console Route is published with edge TLS" "host='${CHOST}' termination='${CTLS}'"
+  fi
+
+  # The BFF must dial the gateway over plaintext grpc:// in-cluster: this
+  # gateway runs disableTls=true and has no openshell-client-tls Secret, so a
+  # grpcs:// URL here means the chart values drifted back to the defaults.
+  # Read it off the Deployment, not the log: the startup line that carries it
+  # scrolls out of any --tail window once the pod has served some requests.
+  GURL=$(oc get deploy console -n "$NS" \
+    -o jsonpath='{.spec.template.spec.containers[?(@.name=="dashboard")].env[?(@.name=="OPENSHELL_GATEWAY_URL")].value}' 2>/dev/null)
+  case "$GURL" in
+    grpc://openshell.${NS}.svc*) ok "console BFF dials the gateway in-cluster over plaintext (${GURL})" ;;
+    "")                          bad "console BFF dials the gateway in-cluster over plaintext" "OPENSHELL_GATEWAY_URL not set on the Deployment" ;;
+    *)                           bad "console BFF dials the gateway in-cluster over plaintext" "got ${GURL}" ;;
+  esac
+
+  if [ -z "$CHOST" ]; then
+    skip "console sign-in redirects to Keycloak" "no route host"
+    skip "console /api/ returns 401 rather than a redirect" "no route host"
+    skip "gateway resolves the real OIDC identity" "no route host"
+    skip "signed-in admin sees both sandboxes" "no route host"
+  else
+    CU="https://${CHOST}"
+    LOC=$(curl -skI --max-time 25 "${CU}/" 2>/dev/null | grep -i '^location:' | tr -d '\r')
+    case "$LOC" in
+      *"/realms/openshell/protocol/openid-connect/auth"*) ok "console sign-in redirects to the openshell realm" ;;
+      "")                                                 bad "console sign-in redirects to the openshell realm" "no redirect - is the Route attached?" ;;
+      *)                                                  bad "console sign-in redirects to the openshell realm" "redirected elsewhere" ;;
+    esac
+
+    # authProxy.apiRoutes makes /api/ answer 401 instead of bouncing a browser
+    # to the IdP, which is what lets the UI show an expired session cleanly.
+    AC=$(curl -sk --max-time 25 -o /dev/null -w '%{http_code}' "${CU}/api/v1/workspaces" 2>/dev/null)
+    [ "$AC" = "401" ] \
+      && ok "console /api/ returns 401 rather than a redirect" \
+      || bad "console /api/ returns 401 rather than a redirect" "got ${AC}"
+
+    # The payoff shot: sign in for real and confirm BOTH sandboxes are listed.
+    if [ -z "${DEMO_PASSWORD:-}" ]; then
+      skip "gateway resolves the real OIDC identity" "DEMO_PASSWORD not set"
+      skip "signed-in admin sees both sandboxes" "DEMO_PASSWORD not set"
+    else
+      CJ=$(mktemp); LP=$(mktemp)
+      curl -sk -c "$CJ" -b "$CJ" -L --max-time 30 "${CU}/oauth2/start" -o "$LP" >/dev/null 2>&1 || true
+      FA=$(grep -oE 'action="[^"]*"' "$LP" 2>/dev/null | head -1 | sed -e 's/action="//' -e 's/"$//' -e 's/\&amp;/\&/g')
+      if [ -z "$FA" ]; then
+        skip "gateway resolves the real OIDC identity" "no Keycloak login form"
+        skip "signed-in admin sees both sandboxes" "no Keycloak login form"
+      else
+        curl -sk -c "$CJ" -b "$CJ" -L --max-time 40 -X POST "$FA" \
+          --data-urlencode "username=${CONSOLE_USER:-dinesh-from-developers}" \
+          --data-urlencode "password=${DEMO_PASSWORD}" -o /dev/null >/dev/null 2>&1 || true
+        # The gateway must VALIDATE the forwarded token, not just let the
+        # request through. Without server.oidc.* it resolves every caller to
+        # its local-dev principal and the UI header reads
+        # "Unauthenticated Local Dev" with Platform admin granted wholesale -
+        # the sandboxes still list, so only this check catches it.
+        WHO=$(curl -sk -b "$CJ" --max-time 25 "${CU}/api/v1/auth/whoami" 2>/dev/null)
+        IDP=$(jq -r '.identityProvider // "none"' <<<"$WHO" 2>/dev/null)
+        WNAME=$(jq -r '.displayName // "none"' <<<"$WHO" 2>/dev/null)
+        if [ "$IDP" = "oidc" ] && [ "$WNAME" = "${CONSOLE_USER:-dinesh-from-developers}" ]; then
+          ok "gateway resolves the real OIDC identity (${WNAME})"
+        else
+          bad "gateway resolves the real OIDC identity" "identityProvider=${IDP} displayName=${WNAME} - gateway server.oidc.* missing?"
+        fi
+
+        SB=$(curl -sk -b "$CJ" --max-time 30 "${CU}/api/v1/sandboxes?workspace=default" 2>/dev/null \
+          | jq -r '[.[]?.metadata.name] | sort | join(",")' 2>/dev/null)
+        if [ "$SB" = "${OPEN},${SECURED}" ] || [ "$SB" = "${SECURED},${OPEN}" ]; then
+          ok "signed-in admin sees both sandboxes (${SB})"
+        else
+          bad "signed-in admin sees both sandboxes" "got '${SB:-nothing}'"
+        fi
+      fi
+      rm -f "$CJ" "$LP"
+    fi
+  fi
+fi
+
 # --- summary ---
 echo
 echo "=========================================="

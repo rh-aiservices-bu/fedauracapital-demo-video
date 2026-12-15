@@ -43,7 +43,13 @@ def remap_query:
   if grouped_by_model and test("unwrap tokens_total") then
     gsub(" \\| unwrap"; (lf) + " | unwrap")
   elif grouped_by_model then
-    gsub("\\}"; "}" + lf)
+    # sub, NOT gsub. The stream selector is the first {...} in a LogQL query
+    # and its braces cannot nest, so the first `}` is always the one to append
+    # after. gsub appended the relabel after every `}` in the expression,
+    # including the `}}` inside the label_format Go templates, which produced
+    # invalid LogQL - Loki answered 500 and the console showed
+    # "Loki query_range error: 502 Bad Gateway" on every affected panel.
+    sub("\\}"; "}" + lf)
   else .
   end;
 
@@ -98,11 +104,17 @@ EOF
 
 oc whoami >/dev/null 2>&1 || { echo "not logged in to a cluster"; exit 1; }
 
+FOUND=0
 for DASH in dashboard-5-maas-usage-logs dashboard-4-maas-usage-logs-admin dashboard-3-maas-usage-admin; do
+  # Not every RHOAI version ships all three. RHOAI 3.6 has no
+  # dashboard-3-maas-usage-admin, so a hard exit here used to abort AFTER the
+  # first two were already relabeled - the script did its job and still
+  # reported failure. Skip what is absent and only fail if nothing matched.
   oc get persesdashboard "$DASH" -n redhat-ods-monitoring >/dev/null 2>&1 || {
-    echo "no $DASH found - run the observability setup first (setup-maas.sh --from-phase 7 --with-observability)"
-    exit 1
+    echo "  skipping $DASH - not present on this RHOAI version"
+    continue
   }
+  FOUND=$((FOUND + 1))
   case "$DASH" in
     dashboard-3-maas-usage-admin) PROG="$PROM_PROG" ;;
     *)                            PROG="$LOKI_PROG" ;;
@@ -111,6 +123,19 @@ for DASH in dashboard-5-maas-usage-logs dashboard-4-maas-usage-logs-admin dashbo
     | jq "$PROG" \
     | jq 'del(.metadata.resourceVersion, .metadata.uid, .metadata.creationTimestamp, .metadata.generation, .metadata.managedFields, .status)')
   N=$(jq '[.spec.config.panels | to_entries[] | .value.spec.queries[]? | .spec.plugin.spec.query // empty] | map(select(test("label_format model=|label_replace\\(increase\\(authorized_hits_total|label_replace\\(max_over_time\\(authorized_hits_total"))) | length' <<<"$PATCHED")
+  # A correct relabel inserts the snippet at most once per query. More than
+  # that means the substitution ran away, so refuse to apply it.
+  MANGLED=$(jq '[.spec.config.panels | to_entries[] | .value.spec.queries[]? | .spec.plugin.spec.query // empty]
+                | map(select((split("label_format model=") | length) > 2)) | length' <<<"$PATCHED")
+  if [ "$MANGLED" != "0" ]; then
+    echo "  REFUSING to apply $DASH - $MANGLED quer(ies) got the relabel inserted more than once" >&2
+    exit 1
+  fi
   echo "$PATCHED" | oc apply -f - >/dev/null
   echo "relabeled $DASH ($N model queries carry the glm-53-flash relabel)"
 done
+
+if [ "$FOUND" = "0" ]; then
+  echo "no MaaS usage dashboards found at all - run the observability setup first (setup-maas.sh --from-phase 7 --with-observability)"
+  exit 1
+fi

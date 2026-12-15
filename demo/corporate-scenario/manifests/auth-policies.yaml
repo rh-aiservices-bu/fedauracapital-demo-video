@@ -83,12 +83,18 @@ metadata:
   namespace: models-as-a-service
   annotations:
     openshift.io/display-name: "Fed Aura - Developers"
-    openshift.io/description: "Developers may call Claude Opus 5.1 (cloud) and the on-prem code model"
+    openshift.io/description: "Developers may call Claude Opus 5.1 (cloud), Qwen3 235B (cluster) and the on-prem code model"
 spec:
   modelRefs:
     - name: kimi-k3
       namespace: self-hosted-models
     - name: claude-opus-5-1
+      namespace: external-models
+    # The cluster's own base model. setup-demo.sh removes the shipped
+    # system:authenticated policy, so it stays hidden from the other six
+    # divisions - this division-scoped grant is what makes it visible to
+    # developers only, and it is what OpenShell can be pointed at.
+    - name: qwen3-235b-a22b
       namespace: external-models
   subjects:
     groups:

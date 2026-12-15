@@ -128,7 +128,7 @@ metadata:
   namespace: models-as-a-service
   annotations:
     openshift.io/display-name: "Fed Aura - Developers"
-    openshift.io/description: "Technical: cloud general purpose (Claude Opus 5.1 250K/h) and on-prem code (Kimi K3 1M/h)"
+    openshift.io/description: "Technical: cloud general purpose (Claude Opus 5.1 250K/h), cluster Qwen3 235B (250K/h) and on-prem code (Kimi K3 1M/h)"
 spec:
   owner:
     groups:
@@ -145,6 +145,15 @@ spec:
         - limit: 500000000
           window: 720h
     - name: claude-opus-5-1
+      namespace: external-models
+      billingRate:
+        perToken: "0.000003"
+      tokenRateLimits:
+        - limit: 250000
+          window: 1h
+        - limit: 10000000
+          window: 720h
+    - name: qwen3-235b-a22b
       namespace: external-models
       billingRate:
         perToken: "0.000003"

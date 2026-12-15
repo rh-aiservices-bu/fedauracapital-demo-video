@@ -68,16 +68,34 @@ listing.
 **The qwen3 Free and Premium tiers were never removed.** The ask was that qwen3
 be available to Fed Aura developers only, but `qwen3-235b-a22b-free`
 ("Free Tier") and `qwen3-235b-a22b-premium` ("Premium Tier") still exist and
-still reference the model. Both have **no subjects**, so they grant nothing to
-anyone and the 403 behaviour is correct - but they still render as tiers in the
-dashboard. To finish it:
+still reference the model, and they still render as tiers in the dashboard
+next to Fed Aura's own.
+
+> Correction (2026-12-14, verified on sandbox3524): both DO have subjects -
+> `spec.owner.groups` is `system:authenticated` on each, not empty. The 403
+> behaviour was still correct because visibility is governed by the
+> MaaSAuthPolicy, not by the subscription, and `setup-demo.sh` removes that.
+
+`setup-demo.sh` now deletes them as part of the base-model hide: the same
+`system:authenticated` matcher runs over MaaSSubscription `spec.owner` as well
+as MaaSAuthPolicy `spec.subjects`. On a workshop GitOps cluster they are owned
+by `admin-maas`, so pause that app first or selfHeal puts them straight back.
+
+Done by hand on a cluster where the script already ran:
 
 ```bash
 oc delete maassubscription qwen3-235b-a22b-free qwen3-235b-a22b-premium \
   -n models-as-a-service
 ```
 
-Left undone deliberately rather than deleted as a side effect of a commit.
+qwen3 itself is now granted to the developers division (`fedaura-developers`
+auth policy and subscription, 250K/h and 10M/720h), so Dinesh and Richard see it
+and the other six divisions still do not.
+
+> Correction (2026-12-14, sandbox3524): the key below is live again on this
+> cluster. `qwen3-235b-a22b` answers 200 through the gateway with a real
+> completion and drives tool calls (`finish_reason: tool_calls`). Re-test before
+> assuming the revocation still holds.
 
 **The qwen3 upstream key is revoked (2026-11-18).** The upstream LiteLLM proxy
 rejects it with

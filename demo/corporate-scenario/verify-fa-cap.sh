@@ -17,7 +17,7 @@ set -uo pipefail
 PASS=0; FAIL=0; SKIP=0
 
 # Models in fixed matrix order
-MODELS="gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1 gemini-3-pro terra-large-context"
+MODELS="gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1 gemini-3-pro terra-large-context qwen3-235b-a22b"
 
 oc whoami >/dev/null 2>&1 || { echo "not logged in to a cluster"; exit 1; }
 API=$(oc whoami --show-server)
@@ -77,7 +77,7 @@ allowed_for() {
     dwight-from-sales) echo "claude-opus-5-1 gpt-oss-120b nemotron-lightning terra-large-context" ;;
     andy-from-branch)  echo "terra-large-context" ;;
     lane-from-credit)  echo "gpt-oss-120b nemotron-lightning" ;;
-    richard-from-developers) echo "kimi-k3 claude-opus-5-1" ;;
+    richard-from-developers) echo "kimi-k3 claude-opus-5-1 qwen3-235b-a22b" ;;
     gilfoyle-from-it)  echo "gpt-oss-120b kimi-k3 nemotron-lightning claude-opus-5-1 gemini-3-pro terra-large-context" ;;
     toby-from-risk)    echo "" ;;
     don-from-marketing) echo "claude-opus-5-1 gemini-3-pro" ;;
@@ -102,7 +102,7 @@ fire_one() {
   local key="$1" model="$2"
   local ns served endpoint code body_model
   case "$model" in
-    claude-opus-5-1|gemini-3-pro|terra-large-context)
+    claude-opus-5-1|gemini-3-pro|terra-large-context|qwen3-235b-a22b)
       # External models: no per-namespace path - root /v1 + the plain model name
       endpoint="${H}/v1/chat/completions"
       body_model="$model"
@@ -144,17 +144,32 @@ mint_key() {
 }
 
 # ========================================
-echo "=== 1. Access control (7 divisions x 6 models = 42 tests) ==="
+echo "=== 1. Access control (6 entitled divisions x 7 models + 1 no-entitlement = 43 tests) ==="
 # ========================================
 
 for user in dwight-from-sales andy-from-branch lane-from-credit richard-from-developers gilfoyle-from-it toby-from-risk don-from-marketing; do
+  ALLOWED=$(allowed_for "$user")
   KEY=$(login_and_key "$user")
   if [ -z "$KEY" ] || [ "$KEY" = "LOGIN_FAILED" ]; then
-    echo "  SKIP  ${user} login/key failed"
-    SKIP=$((SKIP+6))
+    if [ -n "$ALLOWED" ]; then
+      echo "  SKIP  ${user} login/key failed"
+      SKIP=$((SKIP+7))
+      continue
+    fi
+    # A division entitled to NOTHING (risk) owns no MaaSSubscription, so the
+    # maas-api cannot resolve one and refuses to mint a key at all. That is the
+    # correct end state and a stronger result than 403 on every model, so assert
+    # it instead of skipping. NOTE: it only holds once the shipped
+    # system:authenticated tiers are gone - while qwen3-235b-a22b-free /
+    # -premium exist, every authenticated user resolves to those and CAN mint.
+    code=$(curl -sk --max-time 25 -X POST \
+      -H "Authorization: Bearer $(KUBECONFIG="$TMP/${user}.kubeconfig" oc whoami -t 2>/dev/null)" \
+      -H "Content-Type: application/json" \
+      -d "{\"name\":\"${user}-noent\",\"expiresIn\":\"1h\"}" \
+      "${H}/maas-api/v1/api-keys" | jq -r '.code // "none"')
+    check "${user} -> entitled to nothing, key mint refused" "invalid_subscription" "$code"
     continue
   fi
-  ALLOWED=$(allowed_for "$user")
   for model in $MODELS; do
     code=$(fire_one "$KEY" "$model")
     case " $ALLOWED " in
@@ -273,7 +288,7 @@ fi
 
 # ==========================================
 echo ""
-echo "=== 4. Config drift (18 tests) ==="
+echo "=== 4. Config drift (19 tests, +4 when the MaaS portal is enabled) ==="
 # ==========================================
 # Subscription caps must match the access matrix.
 
@@ -299,6 +314,7 @@ check_cap "fedaura-credit"     "gpt-oss-120b"        "2000000"
 check_cap "fedaura-credit"     "nemotron-lightning"  "1000000"
 check_cap "fedaura-developers" "kimi-k3"             "1000000"
 check_cap "fedaura-developers" "claude-opus-5-1"     "250000"
+check_cap "fedaura-developers" "qwen3-235b-a22b"     "250000"
 check_cap "fedaura-it"         "gpt-oss-120b"        "10000000"
 check_cap "fedaura-it"         "kimi-k3"             "5000000"
 check_cap "fedaura-it"         "nemotron-lightning"  "5000000"
@@ -312,6 +328,29 @@ WINDOWS=$(oc get maassubscription -n models-as-a-service -o json 2>/dev/null \
   | jq -r '[.items[] | select(.metadata.name | startswith("fedaura-"))
            | .spec.modelRefs[].tokenRateLimits | map(.window)] | unique | tostring' 2>/dev/null)
 check "every modelRef has hourly then monthly windows" '[["1h","720h"]]' "$WINDOWS"
+
+# The consumer portal must not take the dashboard down with it. Up to RHOAI
+# 3.6.0-ea.2 the portal HTTPRoute carried spec.hostnames, which pulled the
+# dashboard hostname into a virtual host holding only the portal paths, so /,
+# /oauth2, /mlflow and /catalog/ all answered 404 while every status stayed
+# green (RHOAIENG-101883). Only enabled installs are checked.
+PORTAL=$(oc get dsc default-dsc \
+  -o jsonpath='{.spec.components.dashboard.maasPortal.managementState}' 2>/dev/null)
+if [ "$PORTAL" = "Managed" ]; then
+  PHN=$(oc get httproute maas-portal -n redhat-ods-applications \
+    -o jsonpath='{.spec.hostnames}' 2>/dev/null)
+  check "portal HTTPRoute carries no hostname (RHOAIENG-101883)" "" "$PHN"
+  DHOST=$(oc get dashboard default-dashboard -o jsonpath='{.status.url}' 2>/dev/null \
+    | sed -E 's#https?://##; s#/$##')
+  if [ -n "$DHOST" ]; then
+    for pp in / /oauth2 /maas-portal; do
+      # 404 is the bug's signature: envoy matched no route at all.
+      RCODE=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 "https://${DHOST}${pp}" 2>/dev/null)
+      [ "$RCODE" = "404" ] && RCODE="404-NO-ROUTE"
+      check "dashboard ${pp} still routes with the portal on" "302" "$RCODE"
+    done
+  fi
+fi
 
 # --- summary ---
 echo ""

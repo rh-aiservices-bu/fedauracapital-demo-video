@@ -272,7 +272,8 @@ Full detail in [manifests/openshell/README.md](manifests/openshell/README.md).
 
 ```bash
 DEMO_PASSWORD='...' ./setup-openshell.sh   # ~3 min, idempotent
-./verify-openshell.sh                       # 36 checks
+DEMO_PASSWORD='...' ./setup-openshell-console.sh   # optional web dashboard, ~2 min
+./verify-openshell.sh                       # 44 checks
 ```
 
 Everything on camera happens in the Lenora workbench terminal: the `openshell`
@@ -477,7 +478,7 @@ demo/corporate-scenario/
   CHEATSHEET.md          # shoot-day cheatsheet (scripts, shots, console URLs)
   corporate-scenario.md  # the story - scenes, talk track, materials spec
   BACKLOG.md             # open items + dated Done records
-  setup-demo.sh          # create users, groups, IdP, models, MaaS CRDs
+  setup-demo.sh          # create users, groups, IdP, models, MaaS CRDs, MaaS consumer portal
   run-demo.sh            # video beats CLI - model lists, admin view, IDE config
   fake-consumption.sh   # backfill synthetic consumption into the usage LokiStack
   relabel-usage-dashboard.sh  # keep the upstream model name off the usage dashboards
@@ -487,7 +488,8 @@ demo/corporate-scenario/
   cleanup-demo.sh        # tear down all demo resources
   setup-mcp.sh           # MCP add-on: server deployments, custom catalog, registry, gateway
   setup-openshell.sh     # OpenShell add-on: operator, gateway, 2 sandboxed OpenCode agents
-  verify-openshell.sh    # OpenShell add-on verification (36 tests)
+  setup-openshell-console.sh  # OpenShell add-on: the web dashboard (Keycloak realm + console chart)
+  verify-openshell.sh    # OpenShell add-on verification (44 tests)
   cleanup-openshell.sh   # unwind the OpenShell add-on (leaves the rest of the demo alone)
   gateway-wasm-watchdog.sh  # diagnose/restart the gateway on the wasm-shim failure signature
   screenshot.sh           # console screenshot runner (drives screenshots.mjs)

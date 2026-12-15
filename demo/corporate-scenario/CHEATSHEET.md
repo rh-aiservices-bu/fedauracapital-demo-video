@@ -10,6 +10,7 @@ Pages to open in a browser (verified 2026-10-08):
 | Page | URL | Expected |
 |------|-----|----------|
 | RHOAI dashboard | https://rh-ai.apps.cluster-6bsfv.dyn.redhatworkshops.io | Canonical host — 302 → OpenShift login. The legacy `rhods-dashboard-redhat-ods-applications.apps...` URL 301-redirects here; both land on the same login. |
+| MaaS consumer portal | https://rh-ai.apps.cluster-6bsfv.dyn.redhatworkshops.io/maas-portal | Self-service page: a division signs in and sees the models it is entitled to and mints its own keys. `setup-demo.sh` turns it on, but only after checking the operator's route template - on RHOAI 3.6.0-ea.2 and older the portal route carried a hostname and enabling it made the WHOLE dashboard 404, `/oauth2` included (RHOAIENG-101883, fixed in 3.6.0 GA). |
 | Dinesh's workbench | https://rh-ai.apps.cluster-6bsfv.dyn.redhatworkshops.io/notebook/lenora-dev/lenora-workbench | 302 → OpenShift login (the dashboard's own OAuth flow) → code-server after login. |
 | Usage route (Loki API, not a UI) | https://usage-redhat-ods-monitoring.apps.cluster-6bsfv.dyn.redhatworkshops.io | The LokiStack gateway: `fake-consumption.sh` writes records here, the root answers the API path list. NOT a dashboard page — the Perses dashboards (operator + the Fed Aura `apply-usage-dashboards.sh` ones) render in the RHOAI console under *Observe & monitor > Dashboard*. Cloud spend reads `claude-opus-5-1` — the upstream `glm-53-flash` name is relabeled off. The Fed Aura dashboard CR names end in `-admin`, so non-admin users (no cluster-monitoring-view) never see the tabs — the console filters by name suffix, not RBAC. |
 
@@ -123,7 +124,8 @@ cd demo/corporate-scenario
 # OpenShell agent sandboxing add-on (optional, independent of the above)
 DEMO_PASSWORD='...' ./setup-openshell.sh  # operator + gateway + 2 sandboxed OpenCode agents (~3 min)
                          #   idempotent; FORCE_RECREATE=true rebuilds both sandboxes
-./verify-openshell.sh    # 36 checks; SKIP_AGENT=1 skips the two live model calls (~90s)
+DEMO_PASSWORD='...' ./setup-openshell-console.sh  # web dashboard for the sandboxes (~2 min)
+./verify-openshell.sh    # 44 checks; SKIP_AGENT=1 skips the two live model calls (~90s)
 ./cleanup-openshell.sh   # unwind just this add-on; --operator also removes the operator
 ```
 
@@ -172,12 +174,23 @@ DEMO_PASSWORD='...' ./setup-openshell.sh  # operator + gateway + 2 sandboxed Ope
   Policies are published rendered in the `openshell-policies` ConfigMap:
   `oc get configmap openshell-policies -o jsonpath='{.data.policy-open\.yaml}'`
   (escape the dot, or it silently returns nothing).
-- The agents think with `claude-opus-5-1` through Fed Aura's own MaaS gateway on
+- The agents think with `claude-opus-5-1` by default, or `qwen3-235b-a22b` when
+  set up with `MAAS_MODEL=qwen3-235b-a22b ./setup-openshell.sh`, through Fed
+  Aura's own MaaS gateway on
   a key minted for `dinesh-from-developers`, so division caps apply to the agent
   as they do to a human. Key lives in secret `openshell-maas-key`.
 - Gateway has **no Route** by design (it accepts unauthenticated calls, so it
   stays ClusterIP + NetworkPolicy-fenced to the namespace). Reach it only from
   inside `lenora-dev` as `http://openshell:8080`.
+- **Web dashboard** (optional): `setup-openshell-console.sh` installs the
+  OpenShell console at `https://openshell.<appsDomain>`, which lists both
+  sandboxes on one page. It needs an OIDC provider, so it imports a separate
+  `openshell` realm into the cluster's Keycloak and signs in as
+  `dinesh-from-developers` (an `openshell-admin`, so every workspace is
+  visible). The realm backing the cluster's own login is left alone. It also
+  adds `server.oidc.*` to the gateway release, without which the header reads
+  "Unauthenticated Local Dev" instead of the real user - the gateway has to
+  validate the token the dashboard forwards, not just accept the call.
 - Full detail + gotchas: [manifests/openshell/README.md](manifests/openshell/README.md).
 
 ## Console screenshots

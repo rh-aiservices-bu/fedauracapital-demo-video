@@ -69,17 +69,49 @@ command -v jq >/dev/null || { echo "jq not found"; exit 1; }
 oc whoami >/dev/null 2>&1 || { echo "not logged in to a cluster"; exit 1; }
 
 echo "==> Checking existing setup"
-if ! oc get maasmodelref facebook-opt-125m-simulated -n llm >/dev/null 2>&1; then
-  echo "ERROR: facebook-opt-125m-simulated MaaSModelRef not found in namespace llm."
-  echo "Run setup-maas.sh --model simulator first."
+# This used to gate on the base guide's sample model
+# (maasmodelref facebook-opt-125m-simulated -n llm) as a proxy for "setup-maas.sh
+# has run". That proxy is wrong on a cluster where MaaS was installed by the
+# workshop GitOps (ArgoCD apps admin-maas / admin-maas-install) instead of by
+# setup-maas.sh: MaaS is fully up but that one sample model never exists, and the
+# demo does not need it - the only thing done with it below is deleting its
+# shipped auth policy, which is already --ignore-not-found.
+#
+# So check what the demo actually requires: the MaaS gateway and a reachable
+# maas-api. Verified against m887p/sandbox2707 (RHOAI 3.5.4, GitOps-installed
+# MaaS) on 2026-11-26.
+if ! oc get gateway maas-default-gateway -n openshift-ingress >/dev/null 2>&1; then
+  echo "ERROR: Gateway maas-default-gateway not found in openshift-ingress."
+  echo "MaaS is not installed. Run setup-maas.sh (or let the workshop GitOps install it) first."
   exit 1
 fi
+if ! oc get crd maasmodelrefs.maas.opendatahub.io >/dev/null 2>&1; then
+  echo "ERROR: MaaSModelRef CRD missing - the MaaS operator is not installed."
+  exit 1
+fi
+_MAAS_DOMAIN=$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}' 2>/dev/null)
+_MAAS_CODE=$(curl -sk --max-time 20 -o /dev/null -w '%{http_code}' \
+  -H "Authorization: Bearer $(oc whoami -t 2>/dev/null)" \
+  "https://maas.${_MAAS_DOMAIN}/maas-api/v1/models" 2>/dev/null)
+if [ "$_MAAS_CODE" != "200" ]; then
+  echo "WARNING: maas-api answered ${_MAAS_CODE:-no response} (expected 200) at https://maas.${_MAAS_DOMAIN}/maas-api/v1/models"
+  echo "         Continuing, but model listing and key minting may not work."
+  echo "         If it 503s with an empty body, see ./gateway-wasm-watchdog.sh"
+else
+  echo "==>   MaaS core reachable (maas-api 200)"
+fi
 
-PHASE=$(oc get maasmodelref facebook-opt-125m-simulated -n llm -o jsonpath='{.status.phase}' 2>/dev/null || echo "unknown")
-if [ "$PHASE" != "Ready" ]; then
-  echo "WARNING: facebook-opt-125m-simulated phase is '${PHASE}', not Ready."
+# Sanity check that at least one MaaSModelRef is Ready somewhere. The old check
+# read facebook-opt-125m-simulated in namespace llm, which only exists on a
+# setup-maas.sh install - on a workshop GitOps cluster it always reported
+# 'unknown' and printed a scary warning plus a 3s sleep for no reason.
+READY_REFS=$(oc get maasmodelref -A -o jsonpath='{range .items[?(@.status.phase=="Ready")]}{.metadata.name}{" "}{end}' 2>/dev/null)
+if [ -z "$READY_REFS" ]; then
+  echo "WARNING: no MaaSModelRef anywhere on this cluster reports phase Ready."
   echo "The demo may not work correctly. Continue anyway? (Ctrl+C to abort)"
   sleep 3
+else
+  echo "==>   MaaS model refs Ready: ${READY_REFS}"
 fi
 
 # --- password ---
@@ -185,12 +217,45 @@ oc apply -f "${DIR}/manifests/maas-models.yaml"
 
 echo "==> Applying auth policies"
 oc apply -f "${DIR}/manifests/auth-policies.yaml"
-# Hide the base guide's simulator model: remove the shipped simulator-access
-# policy (grants system:authenticated). The model itself stays deployed - it is
-# the setup-maas.sh health proxy checked above - but with no auth policy it is
-# invisible in every Fed Aura model list and 403s when addressed directly.
-echo "==> Hiding the base simulator model (removing shipped simulator-access policy)"
-oc delete maasauthpolicy simulator-access -n models-as-a-service --ignore-not-found
+# Hide the base model: remove whatever shipped policy grants system:authenticated.
+# The model itself stays deployed - but with no auth policy it is invisible in
+# every Fed Aura model list and 403s when addressed directly.
+#
+# The policy name differs per cluster: simulator-access on a setup-maas.sh
+# install, <base-model>-access on a workshop GitOps one (qwen3-235b-a22b-access
+# on sandbox3524). Hardcoding simulator-access made this a silent no-op there and
+# the base model stayed in every division's catalog. Match on the grant instead.
+echo "==> Hiding the base model (removing shipped system:authenticated grants)"
+hide_shipped() {
+  # $1 = kind. Both MaaSAuthPolicy (spec.subjects) and MaaSSubscription
+  # (spec.owner) carry the same groups shape, so one matcher does both.
+  local kind="$1" field="$2" found owner
+  found=$(oc get "$kind" -n models-as-a-service -o json 2>/dev/null \
+    | jq -r --arg f "$field" '.items[] | select((.spec[$f].groups // []) | any(.name == "system:authenticated")) | .metadata.name')
+  if [ -z "$found" ]; then
+    echo "  ${kind}: none shipped grants system:authenticated"
+    return
+  fi
+  for p in $found; do
+    owner=$(oc get "$kind" "$p" -n models-as-a-service \
+      -o jsonpath='{.metadata.annotations.argocd\.argoproj\.io/tracking-id}' 2>/dev/null)
+    oc delete "$kind" "$p" -n models-as-a-service --ignore-not-found
+    if [ -n "$owner" ]; then
+      echo "  WARNING: ${p} is owned by ArgoCD (${owner%%:*}) and selfHeal will recreate it"
+      echo "           within ~20s, so the base model will reappear in every catalog."
+      echo "           Pause it first:  oc patch application.argoproj.io ${owner%%:*} \\"
+      echo "             -n openshift-gitops --type=merge -p '{\"spec\":{\"syncPolicy\":{\"automated\":null}}}'"
+    else
+      echo "  removed ${kind}/${p}"
+    fi
+  done
+}
+# The AuthPolicy is what makes the model visible. The shipped Subscriptions
+# (qwen3-235b-a22b-free / -premium) also grant system:authenticated and, left
+# behind, still render as stray "Free Tier" / "Premium Tier" rows in the
+# dashboard next to Fed Aura's own tiers.
+hide_shipped maasauthpolicy  subjects
+hide_shipped maassubscription owner
 
 echo "==> Applying subscriptions"
 oc apply -f "${DIR}/manifests/subscriptions.yaml"
@@ -249,7 +314,7 @@ EOF
   NEED_RESTART=1
 fi
 
-TP_FLAGS="genAiStudio genAiTracing promptManagement globalProjectPrompts aiAssetCustomEndpoints agentsCatalog agentOps agentConfigManagement modelAsService vLLMDeploymentOnMaaS llmGatewayField llmdTemplates guardrails toolCalling externalModels externalVectorStores mcpCatalog mcpRegistry observabilityDashboard deploymentWizardYAMLViewer connectionTest projectRBAC roleManagement featureStoreAdmin trainingJobs enablement"
+TP_FLAGS="genAiStudio genAiTracing promptManagement globalProjectPrompts aiAssetCustomEndpoints agentsCatalog agentOps agentConfigManagement modelAsService vLLMDeploymentOnMaaS llmGatewayField llmdTemplates guardrails toolCalling externalModels externalVectorStores mcpCatalog mcpRegistry observabilityDashboard deploymentWizardYAMLViewer projectRBAC roleManagement featureStoreAdmin trainingJobs enablement"
 NEED_PATCH=0
 for flag in $TP_FLAGS; do
   val=$(oc get odhdashboardconfig odh-dashboard-config -n redhat-ods-applications \
@@ -259,7 +324,7 @@ done
 if [ "$NEED_PATCH" = "1" ]; then
   echo "  enabling tech preview flags in odh-dashboard-config"
   oc patch odhdashboardconfig odh-dashboard-config -n redhat-ods-applications --type=merge \
-    -p '{"spec":{"dashboardConfig":{"genAiStudio":true,"genAiTracing":true,"promptManagement":true,"globalProjectPrompts":true,"aiAssetCustomEndpoints":true,"agentsCatalog":true,"agentOps":true,"agentConfigManagement":true,"modelAsService":true,"vLLMDeploymentOnMaaS":true,"llmGatewayField":true,"llmdTemplates":true,"guardrails":true,"toolCalling":true,"externalModels":true,"externalVectorStores":true,"mcpCatalog":true,"mcpRegistry":true,"observabilityDashboard":true,"deploymentWizardYAMLViewer":true,"connectionTest":true,"projectRBAC":true,"roleManagement":true,"featureStoreAdmin":true,"trainingJobs":true,"enablement":true}}}'
+    -p '{"spec":{"dashboardConfig":{"genAiStudio":true,"genAiTracing":true,"promptManagement":true,"globalProjectPrompts":true,"aiAssetCustomEndpoints":true,"agentsCatalog":true,"agentOps":true,"agentConfigManagement":true,"modelAsService":true,"vLLMDeploymentOnMaaS":true,"llmGatewayField":true,"llmdTemplates":true,"guardrails":true,"toolCalling":true,"externalModels":true,"externalVectorStores":true,"mcpCatalog":true,"mcpRegistry":true,"observabilityDashboard":true,"deploymentWizardYAMLViewer":true,"projectRBAC":true,"roleManagement":true,"featureStoreAdmin":true,"trainingJobs":true,"enablement":true}}}'
   NEED_RESTART=1
 fi
 
@@ -271,6 +336,68 @@ else
   echo "  already configured, skipping"
 fi
 
+# --- MaaS consumer portal (self-service page for the divisions) ---
+
+# Served at /maas-portal on the dashboard host. Divisions use it to see the
+# models they are entitled to and mint their own keys, which is the
+# self-service half of the MaaS story.
+#
+# GUARDED ON PURPOSE. Up to and including RHOAI 3.6.0-ea.2 the portal's
+# HTTPRoute carried spec.hostnames while the dashboard's four sibling routes
+# did not. In Gateway API a route with a hostname gets its own exact-match
+# virtual host, so EVERY request to the dashboard hostname landed in a virtual
+# host that only contained the portal paths and the whole dashboard answered
+# 404 - including /oauth2, so there was no way to log back in. Every status
+# stayed green (RHOAIENG-101883). Fixed in 3.6.0 GA by dropping the hostname.
+#
+# So: read the operator's own route template and only enable the portal when
+# the hostname is gone. Never enable it blind - a 404 dashboard mid-shoot with
+# no way to log in is the worst failure this repo can cause.
+echo "==> MaaS consumer portal"
+PORTAL_STATE=$(oc get dsc default-dsc \
+  -o jsonpath='{.spec.components.dashboard.maasPortal.managementState}' 2>/dev/null)
+if [ "$PORTAL_STATE" = "Managed" ]; then
+  echo "  already Managed, skipping"
+elif ! oc get dsc default-dsc -o jsonpath='{.spec.components.dashboard}' >/dev/null 2>&1; then
+  echo "  no dashboard component on this DSC, skipping"
+else
+  PORTAL_TMPL=$(oc exec -n redhat-ods-applications deploy/dashboard-operator -- \
+    cat /opt/manifests/dashboard/distributions/maas-portal/httproute.yaml 2>/dev/null)
+  if [ -z "$PORTAL_TMPL" ]; then
+    echo "  SKIPPING: cannot read the portal HTTPRoute template from dashboard-operator,"
+    echo "            so the RHOAIENG-101883 hostname bug cannot be ruled out"
+  elif grep -qE '^\s*hostnames:' <<<"$PORTAL_TMPL"; then
+    echo "  SKIPPING: this build still sets spec.hostnames on the portal HTTPRoute."
+    echo "            Enabling it would 404 the whole dashboard (RHOAIENG-101883)."
+    echo "            Upgrade to RHOAI 3.6.0 GA or newer."
+  else
+    echo "  route template has no hostname, safe to enable"
+    oc patch dsc default-dsc --type=merge \
+      -p '{"spec":{"components":{"dashboard":{"maasPortal":{"managementState":"Managed"}}}}}' >/dev/null
+    for i in $(seq 1 18); do
+      [ "$(oc get dsc default-dsc \
+        -o jsonpath='{.status.conditions[?(@.type=="MaaSPortalAvailable")].status}' 2>/dev/null)" = "True" ] && break
+      sleep 10
+    done
+    # Prove the dashboard still answers. A 404 here is the bug's signature.
+    # Dashboard CR first: it carries the real host. The DSC status field is
+    # empty on 3.6 GA, and the rh-ai.<appsDomain> guess is only a last resort.
+    DH=$(oc get dashboard default-dashboard -o jsonpath='{.status.url}' 2>/dev/null \
+      | sed -E 's#https?://##; s#/$##')
+    [ -n "$DH" ] || DH=$(oc get dsc default-dsc \
+      -o jsonpath='{.status.components.dashboard.url}' 2>/dev/null | sed -E 's#https?://##; s#/$##')
+    [ -n "$DH" ] || DH="rh-ai.$(oc get ingresses.config.openshift.io cluster -o jsonpath='{.spec.domain}')"
+    RC=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 "https://${DH}/" 2>/dev/null)
+    if [ "$RC" = "404" ]; then
+      echo "  DASHBOARD RETURNED 404 - rolling the portal back (RHOAIENG-101883)" >&2
+      oc patch dsc default-dsc --type=merge \
+        -p '{"spec":{"components":{"dashboard":{"maasPortal":{"managementState":"Removed"}}}}}' >/dev/null
+    else
+      echo "  portal enabled at https://${DH}/maas-portal (dashboard / still ${RC})"
+    fi
+  fi
+fi
+
 # --- Dinesh's Lenora workbench (scene-5 right pane) ---
 
 echo "==> Creating Dinesh's Lenora workbench project (lenora-dev + empty lenora-prod)"
@@ -279,7 +406,26 @@ oc apply -f "${DIR}/manifests/lenora/20-rolebinding.yaml"
 # seed ConfigMap before the workbench file - the lenora-seed Job (10-workbench.yaml)
 # mounts it; a single oc apply of the directory orders by filename and works too
 oc apply -f "${DIR}/manifests/lenora/30-seed.yaml"
-oc apply -f "${DIR}/manifests/lenora/10-workbench.yaml"
+# The workbench image tag must EXIST on this cluster's ImageStream. A tag pinned
+# in the manifest breaks whenever the demo runs on a different RHOAI minor (3.5
+# ships 2025.1/2025.2/3.4/3.5; 3.6 adds 3.6), and the dashboard also shows
+# "Deprecated" unless the git-commit annotation matches that tag's
+# opendatahub.io/notebook-build-commit. So resolve both from the cluster, taking
+# the tag marked workbench-image-recommended, and fall back to the manifest's
+# own values if the ImageStream cannot be read.
+WB_TAG=${WB_TAG:-$(oc get imagestream code-server-notebook -n redhat-ods-applications -o json 2>/dev/null \
+  | jq -r '[.spec.tags[]? | select(.annotations["opendatahub.io/workbench-image-recommended"]=="true") | .name] | last // empty')}
+WB_COMMIT=${WB_COMMIT:-$(oc get imagestream code-server-notebook -n redhat-ods-applications -o json 2>/dev/null \
+  | jq -r --arg t "$WB_TAG" '[.spec.tags[]? | select(.name==$t) | .annotations["opendatahub.io/notebook-build-commit"]] | last // empty')}
+if [ -n "$WB_TAG" ] && [ -n "$WB_COMMIT" ]; then
+  echo "==>   workbench image: code-server-notebook:${WB_TAG} (build commit ${WB_COMMIT})"
+  sed -e "s|code-server-notebook:3\.6|code-server-notebook:${WB_TAG}|g" \
+      -e "s|last-image-version-git-commit-selection: \"473b65d\"|last-image-version-git-commit-selection: \"${WB_COMMIT}\"|" \
+      "${DIR}/manifests/lenora/10-workbench.yaml" | oc apply -f -
+else
+  echo "==>   WARNING: could not resolve a recommended workbench tag - applying the manifest as-is"
+  oc apply -f "${DIR}/manifests/lenora/10-workbench.yaml"
+fi
 
 echo "==> Waiting for the Lenora workbench to be ready (up to 10 min)..."
 if oc get pod lenora-workbench-0 -n lenora-dev -o jsonpath='{.status.phase}' 2>/dev/null | grep -qx "Running" \
@@ -323,7 +469,7 @@ done
 echo
 echo "Models:"
 oc get maasmodelref -A --no-headers 2>/dev/null | awk '{printf "  %-35s %-20s %s\n", $2, $1, $5}'
-echo "  (facebook-opt-125m-simulated is the base guide's health model - hidden from demo model lists)"
+echo "  (the cluster's own base model stays deployed but is hidden from demo model lists)"
 echo
 echo "Lenora workbench (dinesh-from-developers, lenora-dev namespace):"
 WB_PHASE=$(oc get pod lenora-workbench-0 -n lenora-dev -o jsonpath='{.status.phase}' 2>/dev/null || echo "")
